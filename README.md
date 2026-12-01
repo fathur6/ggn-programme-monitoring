@@ -229,8 +229,13 @@ From the project root, run:
 node scripts/test-single-workbook.js
 node scripts/test-pps-v34-sdg-migration.js
 node scripts/test-pdf-export-without-fetch.js
+node scripts/test-programme-integrity.js scripts/fixtures/programme-sample.csv
 git diff --check
 ```
+
+`test-programme-integrity.js` validates a CSV export of the `Programme` tab (keys, duplicate
+codes, mode labels). See `docs/data-integrity-2026-12.md` for the findings on the
+1 December 2026 export and the work that is blocked on PPS decisions.
 
 Tests for the modular application (`Auth.gs`, `AssessmentService.gs`, `Research*Service.gs`)
 live in `scripts/legacy/` and only run against the modular branch/source. See
