@@ -602,22 +602,47 @@
           this.pdf = emptyPdf();
         },
 
+        editPayload: function () {
+          // Send only the fields the server reads; never the whole editor state.
+          var draft = this.editor.draft || {};
+          return {
+            code: draft.code,
+            statement: draft.statement,
+            parentPEO: draft.parentPEO,
+            mqfDomain: draft.mqfDomain,
+            taxonomy: draft.taxonomy,
+            sdg: draft.sdg,
+            sc: draft.sc,
+            tf: draft.tf
+          };
+        },
         saveEdit: function () {
           var self = this;
+          if (this.saving) return;
           this.saving = true;
           this.editError = null;
-          google.script.run
-            .withSuccessHandler(function (result) {
-              self.applyDetail(result || {});
-              self.notice = (self.editor.type === 'peo' ? 'PEO' : 'PLO') + ' updated.';
-              self.saving = false;
-              self.closeEdit();
-            })
-            .withFailureHandler(function (err) {
-              self.editError = err && err.message ? err.message : 'Unable to save this record.';
-              self.saving = false;
-            })
-            .saveProgrammeRecordApi(this.detail.mqaCode, this.editor.type, this.buildDraft(), this.sessionToken, this.detail.faculty);
+          var payload;
+          try {
+            // Build the payload before the call: a client-side error here used to
+            // leave the button stuck on "Saving..." because the request was never
+            // sent and no handler could run.
+            payload = this.editPayload();
+            google.script.run
+              .withSuccessHandler(function (result) {
+                self.applyDetail(result || {});
+                self.notice = (self.editor.type === 'peo' ? 'PEO' : 'PLO') + ' updated.';
+                self.saving = false;
+                self.closeEdit();
+              })
+              .withFailureHandler(function (err) {
+                self.editError = err && err.message ? err.message : 'Unable to save this record.';
+                self.saving = false;
+              })
+              .saveProgrammeRecordApi(this.detail.mqaCode, this.editor.type, payload, this.sessionToken, this.detail.faculty);
+          } catch (err) {
+            this.editError = err && err.message ? err.message : 'Unable to save this record.';
+            this.saving = false;
+          }
         }
       },
       mounted: function () {
