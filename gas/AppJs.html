@@ -336,7 +336,9 @@
               taxonomy: String(record.taxonomy || '').toUpperCase(),
               // Keep any stored value so a PLO outside the SDG list does not lose data.
               sdg: String(record.sdg || '').replace(/\s+/g, '').toUpperCase(),
-              sc: this.firstScCode(record.sc),
+              // A PLO may intentionally carry no competency; "NONE" makes that visible
+              // in the dropdown instead of leaving it on the disabled placeholder.
+              sc: this.firstScCode(record.sc) || 'NONE',
               tf: String(record.tf || '').replace(/\s+/g, '').toUpperCase()
             },
             originalSc: String(record.sc || '')
@@ -612,7 +614,8 @@
             mqfDomain: draft.mqfDomain,
             taxonomy: draft.taxonomy,
             sdg: draft.sdg,
-            sc: draft.sc,
+            // "NONE" is the explicit no-competency choice; the sheet stores a blank cell.
+            sc: draft.sc && draft.sc !== 'NONE' ? draft.sc : '',
             tf: draft.tf
           };
         },

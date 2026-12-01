@@ -112,6 +112,38 @@ assert.strictEqual(ctx.saving, false, 'button leaves the saving state on success
 assert.strictEqual(ctx.applied, true, 'detail is refreshed on success');
 assert.strictEqual(ctx.closed, true, 'dialog closes on success');
 
+// 2b. "No competency" is sent as a blank SC and shown as NONE when reopening.
+{
+  const noneCtx = makeCtx();
+  noneCtx.editor = {
+    open: true,
+    type: 'plo',
+    draft: {
+      code: 'PLO3', statement: 'Display skills in management', parentPEO: 'PEO2',
+      mqfDomain: 'MQF 3a', taxonomy: 'C3', sdg: '', sc: 'NONE', tf: 'TF2'
+    },
+    originalSc: ''
+  };
+  let nonePayload = null;
+  context.google.script = { run: makeRun(function (args, run) {
+    nonePayload = args;
+    run.success({ peos: [], plos: [] });
+  }) };
+  options.methods.saveEdit.call(noneCtx);
+  assert.ok(nonePayload, 'the save is still sent for a PLO without a competency');
+  assert.strictEqual(nonePayload[2].sc, '', 'NONE must be sent as a blank SC');
+
+  const openCtx = {
+    normalizeMQFDomain: function (value) { return value; },
+    firstScCode: options.methods.firstScCode
+  };
+  options.methods.openEdit.call(openCtx, 'plo', {
+    code: 'PLO3', statement: 'Display skills in management', parentPEO: 'PEO2',
+    mqfDomain: 'MQF 3a', taxonomy: 'C3', sdg: '', sc: '', tf: 'TF2'
+  });
+  assert.strictEqual(openCtx.editor.draft.sc, 'NONE', 'an empty SC opens as "No competency"');
+}
+
 // 3. Server failure clears the button and reports the message.
 context.google.script = { run: makeRun(function (args, run) {
   run.failure({ message: 'Select a valid Teras FlexS value' });

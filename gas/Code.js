@@ -2584,11 +2584,12 @@ function saveProgrammeRecordApi(mqaCode, recordType, payload, sessionToken, facu
     throw new Error('SDG mapping is only available for ' + sdgEligiblePLOCodes_(code, programme.faculty).join(', '));
   }
   // One sustainability competency per PLO; the three domains are checked across
-  // the programme, not on a single outcome.
+  // the programme, not on a single outcome. "NONE" (or a blank value) means this
+  // PLO intentionally carries no competency, and the sheet stores an empty cell.
   var scCodes = String(sc || '').split(',').map(function (v) { return v.trim().toUpperCase(); }).filter(Boolean);
-  if (!scCodes.length) throw new Error('Select a sustainability competency for this PLO');
-  if (SC_CODES_.indexOf(scCodes[0]) === -1) throw new Error('Select a valid sustainability competency');
-  sc = scCodes[0];
+  var noCompetency = !scCodes.length || scCodes[0] === 'NONE';
+  if (!noCompetency && SC_CODES_.indexOf(scCodes[0]) === -1) throw new Error('Select a valid sustainability competency');
+  sc = noCompetency ? '' : scCodes[0];
   if (['TF1', 'TF2', 'TF3', 'TF4'].indexOf(tf) === -1) {
     throw new Error('Select a valid Teras FlexS value');
   }

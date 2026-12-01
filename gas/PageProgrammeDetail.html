@@ -482,6 +482,7 @@
               <label for="sc">Sustainability competency (SC)</label>
               <select id="sc" v-model="editor.draft.sc" required>
                 <option value="" disabled>Select competency</option>
+                <option value="NONE">No competency</option>
                 <optgroup label="Ways of Thinking">
                   <option v-for="item in scByDomain.thinking" :key="item.code" :value="item.code">{{ item.code }} — {{ item.label }}</option>
                 </optgroup>
@@ -492,7 +493,7 @@
                   <option v-for="item in scByDomain.being" :key="item.code" :value="item.code">{{ item.code }} — {{ item.label }}</option>
                 </optgroup>
               </select>
-              <p class="form-help">One SC per PLO. The programme is complete when all three SC domains appear across its PLOs.</p>
+              <p class="form-help">One SC per PLO, or "No competency" when the outcome carries none. The programme is complete when all three SC domains appear across its PLOs.</p>
             </div>
             <div class="form-field">
               <label for="tf">Teras FlexS (TF)</label>
