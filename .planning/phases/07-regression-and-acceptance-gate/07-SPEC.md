@@ -46,7 +46,7 @@ The repository currently has Node/CommonJS static and syntax test scripts for re
 
 7. **Durable acceptance gate report**: Phase 7 writes a report that records passed, blocked, and unresolved academic, source, test, regression, and operational gates.
    - Current: The roadmap requires a final source/decision-register audit, but no Phase 7 gate report exists.
-   - Target: A reviewable report identifies the exact test commands/results, source/version status, unresolved PPS/JAPSU decisions, review-policy status, deployment boundary, and final `ACCEPTED` or `BLOCKED` outcome.
+   - Target: A reviewable report identifies the exact test commands/results, source/version status, unresolved PPS decisions, review-policy status, deployment boundary, and final `ACCEPTED` or `BLOCKED` outcome.
    - Acceptance: The report is present, names every failed or unresolved gate, reports `BLOCKED` when any activation-blocking academic decision or required check is unresolved, and reports `ACCEPTED` only when all required gates pass.
 
 ## Boundaries
@@ -62,7 +62,7 @@ The repository currently has Node/CommonJS static and syntax test scripts for re
 **Out of scope:**
 
 - New Assessment Mapping implementation or schema design — owned by earlier phases and consumed here as a verification target.
-- Resolving PPS/JAPSU academic policy — Phase 7 reports unresolved decisions and fails closed rather than inventing values.
+- Resolving PPS academic policy — Phase 7 reports unresolved decisions and fails closed rather than inventing values.
 - Production or authorized test deployment/browser verification — local verification is deterministic; deployment checks require restricted institutional credentials and a separate operational gate.
 - `clasp push`, `clasp deploy`, GitHub push/release, Linear updates, or secret/configuration edits — these are prohibited operational side effects.
 - New UI design or accessibility implementation — owned by Phase 6; Phase 7 checks available static/client evidence only.
@@ -112,7 +112,7 @@ The repository currently has Node/CommonJS static and syntax test scripts for re
 
 | Prohibition (must-NOT statement) | Requirement | Status | Verification / Reason |
 |----------------------------------|-------------|--------|------------------------|
-| MUST NOT claim `ACCEPTED` while authoritative PPS/JAPSU source, academic decision, source-version, or review-policy gates remain unresolved. | R7 | resolved | verification: judgment — gate report review must list unresolved blockers and use `BLOCKED`. |
+| MUST NOT claim `ACCEPTED` while authoritative PPS source, academic decision, source-version, or review-policy gates remain unresolved. | R7 | resolved | verification: judgment — gate report review must list unresolved blockers and use `BLOCKED`. |
 | MUST NOT run deployment, clasp operations, GitHub push/release, Linear write-back, secret/config edits, or restricted-file staging as part of Phase 7. | R6/R7 | resolved | verification: judgment — worktree, command transcript, and final scope review. |
 | MUST NOT expose SDG in Assessment Mapping or present draft/provisional rubric fixtures as approved academic authority. | R4/R7 | resolved | verification: test — negative source/API/DTO/persistence checks plus source-status assertions. |
 
@@ -131,7 +131,7 @@ The repository currently has Node/CommonJS static and syntax test scripts for re
 | Round | Perspective | Question summary | Decision locked |
 |-------|-------------|------------------|-----------------|
 | Initial | Researcher | What exists today and what is missing? | Existing mapping/access/static regressions pass; assessment fixtures, assessment implementation, and final gate report do not exist. |
-| 1 | Researcher + Simplifier | What is the minimum final evidence, how do unresolved academic decisions behave, and are browser checks required? | Produce tests plus a durable gate report; fail closed on unresolved PPS/JAPSU decisions; local static/Node verification only. |
+| 1 | Researcher + Simplifier | What is the minimum final evidence, how do unresolved academic decisions behave, and are browser checks required? | Produce tests plus a durable gate report; fail closed on unresolved PPS decisions; local static/Node verification only. |
 | Edge probe | Failure analysis | Which empty, order, idempotency, concurrency, provenance, and threshold edges matter? | Backstop meaningful test edges; explicitly cover TF/provenance; dismiss interval/academic-rounding edges as not applicable to Phase 7. |
 | Prohibition probe | Boundary/safety | What could final acceptance silently become that is not wanted? | Keep judgment prohibition against false acceptance and side effects; keep test prohibition against SDG/draft-source leakage. |
 

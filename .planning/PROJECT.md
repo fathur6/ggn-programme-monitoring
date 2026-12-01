@@ -23,7 +23,7 @@ Faculty and PPS users can maintain trustworthy, auditable postgraduate programme
 - [ ] Assessment items expose MQF, taxonomy, canonical derived TF, and exactly one Primary SC mapping.
 - [ ] PPS defaults remain immutable and visibly distinguishable from faculty-selected active overrides.
 - [ ] Faculty alignment is programme-specific, access-controlled, validated, and persisted separately from PPS defaults.
-- [ ] Seed definitions faithfully represent the approved or draft JAPSU rubric documents without fabricated item text.
+- [ ] Seed definitions faithfully represent the authoritative PPS assessment-instrument documents without fabricated item text; the source documents and their version/approval status are not yet confirmed.
 - [ ] Focused tests cover study-level loading, rubric totals, descriptors, SC cardinality, provenance states, TF derivation, SDG exclusion, and regression of existing PLO mapping tests.
 
 ### Out of Scope
@@ -39,7 +39,8 @@ Faculty and PPS users can maintain trustworthy, auditable postgraduate programme
 - Repository: `fathur6/ggn-programme-monitoring.git`, Google Apps Script application with `gas/` services and HTML/Vue client templates.
 - Relevant implementation areas named by the brief include `Index.html`, `JavaScript.html`, `Styles.html`, `ProgrammeService.gs`, `ResearchDataService.gs`, `ResearchReferenceService.gs`, `ResearchMappingService.gs`, `ResearchReviewService.gs`, and existing research-mapping tests.
 - The feature must reuse existing access-control helpers, Google Sheet service patterns, reference data, validation, save feedback, responsive cards, and MQF → TF derivation rather than introducing parallel conventions.
-- Seed sources are local JAPSU 2026 draft rubric documents for Master thesis, PhD thesis, Viva Voce, and Progress Report evaluation. Their exact wording, score allocations, and mapping data must be preserved.
+- Seed sources are the authoritative PPS assessment-instrument documents for Master thesis, PhD thesis, Viva Voce, and Progress Report evaluation. Those source files are not recorded in this repository, so exact wording, score allocations, and mapping data must be confirmed by PPS before seed activation rather than inferred.
+- Project scope is the MQF 2.0 (2024) programme mapping and academic programme review. JAPSU/JKPS committee papers and minutes are unrelated to this project and are out of scope; they must not be used as seed or reference authority.
 - The repository already contains graphify artifacts under `.planning/graphs/`; these are existing knowledge-graph outputs and are not application requirements.
 
 ## Constraints
@@ -60,7 +61,7 @@ Faculty and PPS users can maintain trustworthy, auditable postgraduate programme
 | Derive TF through the existing MQF → TF authority | Prevent conflicting TF sources of truth across mapping features | — Pending |
 | Use one Primary SC per assessment item | Matches the academic rule and makes validation unambiguous | — Pending |
 | Keep assessment mapping free of SDG data | SDG belongs to the existing programme-mapping scope only | — Pending |
-| Use rubric documents as seed sources | Prevents fabricated assessment wording and preserves approved mark allocations | — Pending |
+| Use the authoritative PPS assessment-instrument documents as seed sources | Prevents fabricated assessment wording and preserves approved mark allocations | — Pending |
 
 ## Evolution
 
@@ -80,4 +81,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state and evidence.
 
 ---
-*Last updated: 2026-07-30 after project initialization from the Assessment Mapping brief*
+*Last updated: 2026-12-01 — scope corrected: JAPSU/JKPS references removed; project scope is MQF 2.0 (2024) programme mapping and academic programme review*

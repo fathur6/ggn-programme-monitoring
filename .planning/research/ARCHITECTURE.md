@@ -1,5 +1,8 @@
 # Architecture Patterns
 
+> **Scope correction (2026-12-01).** JAPSU/JKPS papers are not part of this project. Project scope is the MQF 2.0 (2024) programme mapping and academic programme review, owned by PPS. Any JAPSU reference below is a leftover from a mistaken import and must not be treated as source authority, seed content, or a decision owner. Assessment-instrument seed text still requires PPS confirmation.
+
+
 **Domain:** Assessment Mapping extension for the GGN Academic Management Google Apps Script/Vue application
 **Researched:** 2026-07-30
 **Confidence:** HIGH for the existing application boundaries; MEDIUM for the proposed assessment schema until the approved JAPSU source documents are available in the repository

@@ -64,7 +64,7 @@ Progress: [██████████] 100%
 
 Decisions are logged in PROJECT.md Key Decisions table. Roadmap constraints currently in force:
 
-- Phase 1 is a hard PPS/JAPSU source and academic-contract gate.
+- Phase 1 is a hard PPS source and academic-contract gate.
 - Final seed activation and submission-ready behavior remain blocked while material decisions are unresolved.
 - TF is derived from canonical MQF logic; Assessment Mapping has no SDG model; PPS defaults and faculty alignment remain separate.
 - [Phase 08]: Use four finite tryLock(5000) attempts with 250/500/1000 ms backoff and no fourth-attempt sleep. — Bounded acquisition prevents fan-out amplification while preserving deterministic retry behavior.
@@ -87,8 +87,8 @@ None yet; unresolved academic decisions are tracked as Phase 1 gates, not implem
 
 ### Blockers/Concerns
 
-- Phase 1: authoritative/versioned JAPSU sources, Progress Item 9 replacement, ten Progress Primary SC defaults, scoring/reconciliation, cardinality, faculty authority, and review/submission policy require confirmation.
-- Phase 2: local DOCX/source reports are provisional until the approved payload or reviewed manifest is supplied.
+- Phase 1: authoritative/versioned PPS assessment-instrument sources, Progress Item 9 replacement, ten Progress Primary SC defaults, scoring/reconciliation, cardinality, faculty authority, and review/submission policy require confirmation.
+- Phase 2: local source reports are provisional until the PPS-approved payload or reviewed manifest is supplied.
 
 ## Deferred Items
 

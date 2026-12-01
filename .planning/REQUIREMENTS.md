@@ -5,7 +5,7 @@
 
 ## v1 Requirements
 
-Requirements for the initial Assessment Mapping increment. Academic-source requirements remain gated by the approved PPS/JAPSU contract.
+Requirements for the initial Assessment Mapping increment. Academic-source requirements remain gated by the approved PPS contract.
 
 ### Academic Contract and Sources
 
@@ -91,7 +91,7 @@ Deferred until the v1 contract and core workspace are accepted.
 | Manual TF editing or assessment-specific TF tables | TF must remain derived from canonical MQF-to-TF logic. |
 | Student assessment records, grading, or marks | This increment maps programme assessment definitions, not student assessment operations. |
 | Course/CLO/credit-hour mapping | Assessment Mapping is instrument-centric and research-programme-specific. |
-| AI-generated academic mapping | Academic mappings require approved PPS/JAPSU authority. |
+| AI-generated academic mapping | Academic mappings require approved PPS authority. |
 | Destructive migration or silent PPS rebase | Existing baselines and faculty auditability must be preserved. |
 | Deployment or release operations | No clasp push/deploy, GitHub push, release, or production side effect is part of this project initialization. |
 

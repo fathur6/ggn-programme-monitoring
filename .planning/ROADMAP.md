@@ -2,18 +2,18 @@
 
 ## Overview
 
-This increment adds an auditable `Pemetaan Pentaksiran` workspace to the existing Google Apps Script/Vue application without disturbing `Maklumat Program` or `Pemetaan Program`. The work is intentionally gated: the approved PPS/JAPSU academic contract comes before final seed activation, immutable normalized definitions come before projection, canonical validation comes before persistence and review, stable server DTOs come before Vue work, and a distinct final regression gate proves both the new assessment boundary and existing research-mapping compatibility.
+This increment adds an auditable `Pemetaan Pentaksiran` workspace to the existing Google Apps Script/Vue application without disturbing `Maklumat Program` or `Pemetaan Program`. The work is intentionally gated: the approved PPS academic contract comes before final seed activation, immutable normalized definitions come before projection, canonical validation comes before persistence and review, stable server DTOs come before Vue work, and a distinct final regression gate proves both the new assessment boundary and existing research-mapping compatibility.
 
 ## Gates and sequencing
 
-- **Hard academic gate:** Phase 1 must record the authoritative/versioned source contract and resolve all activation-blocking PPS/JAPSU decisions. Phase 2 may prepare schema scaffolding, but final seed activation and submission-ready interpretation remain blocked until this gate passes.
+- **Hard academic gate:** Phase 1 must record the authoritative/versioned source contract and resolve all activation-blocking PPS decisions. Phase 2 may prepare schema scaffolding, but final seed activation and submission-ready interpretation remain blocked until this gate passes.
 - **Canonical server gate:** Phase 3 owns the effective projection and validator used by persistence, review, and the client. No client-only study-level, TF, marks, SDG, or Primary SC authority is allowed.
 - **Governance gate:** Phase 5 records whether assessment critical issues participate in the existing review/submission status gate before any UI communicates readiness.
 - **Acceptance gate:** Phase 7 is a separate final phase; all unresolved academic gates, SDG-boundary failures, or legacy regressions prevent acceptance.
 
 ## Phases
 
-- [ ] **Phase 1: Academic Contract and Source Gate** - Establish the authoritative PPS/JAPSU contract, source register, and activation-blocking decision record.
+- [ ] **Phase 1: Academic Contract and Source Gate** - Establish the authoritative PPS contract, source register, and activation-blocking decision record.
 - [ ] **Phase 2: Normalized Definitions and Idempotent Seed** - Add the immutable assessment definition layer and safe, source-versioned seed path.
 - [ ] **Phase 3: Effective Projection and Canonical Validation** - Build the pure server model for profile selection, effective mappings, totals, references, TF, and Primary SC validity.
 - [ ] **Phase 4: Authorized Persistence and Faculty Alignment** - Persist programme-specific alignment through authenticated, locked, batch APIs without mutating PPS defaults.
@@ -25,7 +25,7 @@ This increment adds an auditable `Pemetaan Pentaksiran` workspace to the existin
 
 ### Phase 1: Academic Contract and Source Gate
 
-**Goal**: PPS/JAPSU owners and implementers have one authoritative, versioned academic contract that is safe to encode, with unresolved decisions visible rather than inferred.
+**Goal**: PPS owners and implementers have one authoritative, versioned academic contract that is safe to encode, with unresolved decisions visible rather than inferred.
 **Depends on**: Nothing (first phase)
 **Requirements**: ACAD-01, ACAD-02, ACAD-03, ACAD-04, ACAD-05
 **Deliverables**:
@@ -42,9 +42,9 @@ This increment adds an auditable `Pemetaan Pentaksiran` workspace to the existin
   2. The contract states exactly which Master and PhD profiles, optional instruments, thesis categories, taxonomy values, MQF values, TF presentation, and review/submission rules apply.
   3. Progress Item 9 has an exact approved replacement decision, and every Progress item has one approved default Primary SC with provenance distinguished from source-derived mappings.
   4. A reviewer can determine how item, category, and instrument marks reconcile, including `/10` thesis sections, blank versus zero, precision, rounding, and faculty edit authority.
-  5. The activation gate is visibly blocked while any material academic decision is unresolved and can be marked passed only with the required PPS/JAPSU evidence.
+  5. The activation gate is visibly blocked while any material academic decision is unresolved and can be marked passed only with the required PPS evidence.
 
-**Research / confirmation flag**: **Required — hard PPS/JAPSU confirmation gate.** Local DOCX findings are provisional until authority, version, and approval status are reconciled.
+**Research / confirmation flag**: **Required — hard PPS academic confirmation gate.** Any local draft findings are provisional until PPS confirms authority, version, and approval status. JAPSU/JKPS papers are not a source of authority for this project.
 **Plans**: TBD
 
 ### Phase 2: Normalized Definitions and Idempotent Seed
@@ -133,7 +133,7 @@ This increment adds an auditable `Pemetaan Pentaksiran` workspace to the existin
   3. A programme without an applicable assessment profile is not incorrectly blocked, and warnings do not silently present as passed critical data.
   4. Existing PEO/PLO review, SDG requirements, coverage, and submission semantics remain unchanged outside the added assessment section.
 
-**Research / confirmation flag**: **Required if the PPS/JAPSU review/submission policy is not explicit.** Do not enable submission blocking from an inferred status rule.
+**Research / confirmation flag**: **Required if the PPS review/submission policy is not explicit.** Do not enable submission blocking from an inferred status rule.
 **Plans**: TBD
 
 ### Phase 6: Pemetaan Pentaksiran Workspace
