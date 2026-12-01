@@ -10,6 +10,17 @@ The lightweight branch (`lightweight/v34-sdg-plo-mapping`) replaces the modular 
 
 ![MQF 2.0 (2024) Mapping](https://i.postimg.cc/3JfpSBdh/MQF_2.0_%282024%29_Mapping.png)
 
+## Git branch and deployment base
+
+`main` is the official base branch. `clasp push` and `clasp deploy` are run
+from a `main` checkout in `gas/`, so the Apps Script project always matches the
+commit recorded on GitHub. `lightweight/v34-sdg-plo-mapping` is kept as the
+historical v34 baseline and is not a deployment base.
+
+Project scope is the MQF 2.0 (2024) programme mapping and the academic
+programme review. JAPSU/JKPS committee papers are unrelated to this project and
+are not a source of authority.
+
 ## Pages and routing
 
 The web app is multi-page: `doGet` routes on `?page=` and resolves the Google
