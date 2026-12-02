@@ -8,6 +8,7 @@
     <div class="intro-actions">
       <a class="btn btn-outline btn-sm" :href="listUrl" target="_top" rel="noopener">← {{ t('register_back') }}</a>
       <button type="button" class="btn btn-ghost btn-sm" @click="regExportCsv">⭳ {{ t('register_export') }}</button>
+      <a v-if="canUseWorkboard" class="btn btn-ghost btn-sm" :href="baseUrl + '?page=review'" target="_top" rel="noopener">👥 {{ t('register_manage_access') }}</a>
       <span class="spacer"></span>
       <span class="reg-asat">{{ t('register_as_at') }} {{ register.asAt }}</span>
     </div>
@@ -133,9 +134,10 @@
               <span class="reg-chip reg-status" :class="{ 'is-off': !row.aktif }"><span class="reg-dot"></span>{{ row.aktif ? t('register_active') : t('register_inactive') }}</span>
             </td>
             <td>
-              <a v-if="regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
+              <a v-if="canUseWorkboard && regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
                 <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
               </a>
+              <span v-else-if="regPadananLabel(row)" class="reg-chip" :class="regPadananClass(row)" :title="canUseWorkboard ? row.tindakan : t('register_links_pps')">{{ regPadananLabel(row) }}</span>
               <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
             </td>
           </tr>
@@ -217,9 +219,10 @@
               <td><span class="reg-chip">{{ row.mode }}</span></td>
               <td><span class="reg-chip reg-status" :class="{ 'is-off': !row.aktif }"><span class="reg-dot"></span>{{ row.aktif ? t('register_active') : t('register_inactive') }}</span></td>
               <td>
-                <a v-if="regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
+                <a v-if="canUseWorkboard && regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
                   <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
                 </a>
+                <span v-else-if="regPadananLabel(row)" class="reg-chip" :class="regPadananClass(row)" :title="canUseWorkboard ? row.tindakan : t('register_links_pps')">{{ regPadananLabel(row) }}</span>
                 <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
               </td>
               <td>

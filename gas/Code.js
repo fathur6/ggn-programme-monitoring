@@ -370,6 +370,7 @@ function renderRegisterPage_(session, mqaCode) {
     registerProgramme: programme,
     focusMqa: focus,
     canSeeOld: includeOld,
+    canUseWorkboard: includeOld,
     canManageReview: canManageReview_(session.user)
   });
 }
