@@ -14,6 +14,8 @@
     </div>
   </div>
 
+  <div v-if="regNotice" class="alert alert-success" role="status">{{ regNotice }}</div>
+
   <div class="reg-kpis">
     <div class="reg-kpi">
       <span class="reg-kpi-label">{{ t('register_kpi_programmes') }}</span>
@@ -139,6 +141,9 @@
               </a>
               <span v-else-if="regPadananLabel(row)" class="reg-chip" :class="regPadananClass(row)" :title="canUseWorkboard ? row.tindakan : t('register_links_pps')">{{ regPadananLabel(row) }}</span>
               <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
+              <button v-if="canUseWorkboard && !row.confirmed && regPadananKey(row) && regPadananKey(row) !== 'done'"
+                      type="button" class="reg-check" @click="regConfirm(row)" :title="t('register_confirm_action')"
+                      :aria-label="t('register_confirm_action') + ' ' + row.kod">✔</button>
             </td>
           </tr>
         </tbody>

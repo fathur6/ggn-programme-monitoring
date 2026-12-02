@@ -42,8 +42,11 @@ const VERIFY_ROWS = [
 
 function sheet(values, id) {
   return {
+    values: values,
     getDataRange: function () { return { getValues: function () { return values; } }; },
-    getSheetId: function () { return id; }
+    getSheetId: function () { return id; },
+    appendRow: function (row) { values.push(row); },
+    getLastRow: function () { return values.length; }
   };
 }
 
@@ -61,12 +64,16 @@ function makeApp(overrides) {
     getScriptCache: function () {
       return {
         get: function (key) { return cache[key] === undefined ? null : cache[key]; },
-        put: function (key, value) { cache[key] = value; }
+        put: function (key, value) { cache[key] = value; },
+        remove: function (key) { delete cache[key]; }
       };
     }
   };
   context.programmeSpreadsheet_ = function () {
-    return { getSheetByName: function (name) { return sheets[name] || null; } };
+    return {
+      getSheetByName: function (name) { return sheets[name] || null; },
+      insertSheet: function (name) { sheets[name] = sheet([], 9001); return sheets[name]; }
+    };
   };
   context.Utilities = {
     formatDate: function () { return '2 Dis 2026, 11:00'; }
@@ -181,6 +188,39 @@ function makeApp(overrides) {
     'the {user, token} wrapper has no email — this was the original bug');
   assert.strictEqual(app.registerIsSuperuser_(wrapper.user), true,
     'the wrapper user is still detected when passed directly');
+}
+
+// 9. A superuser can confirm a mapping; the sheet TINDAKAN is not rewritten.
+{
+  const app = makeApp();
+  app.requireLogin_ = function () { return { email: 'sup@unisza.edu.my', name: 'DR SUP', faculty: 'ADMIN', isAdmin: true }; };
+  app.ppsEditorRoles_ = function () { return ['TDA_PPS']; };
+  app.SpreadsheetApp = { flush: function () {} };
+  const before = app.programmeRegisterPayload_(false);
+  assert.strictEqual(before.totals.action, 2, 'two rows need action before the decision');
+
+  const after = app.saveRegisterDecisionApi({ kod: 'GB5004', decision: 'confirmed' }, 'tok');
+  const row = after.rows.filter(function (r) { return r.kod === 'GB5004'; })[0];
+  assert.strictEqual(row.confirmed, true, 'the row is confirmed');
+  assert.strictEqual(row.needsAction, false, 'a confirmed row no longer needs action');
+  assert.strictEqual(row.confirmedBy, 'DR SUP');
+  assert.strictEqual(after.totals.action, 1, 'the action count drops');
+
+  const decisions = app.programmeSpreadsheet_().getSheetByName('ProgrammeRegister_Decisions').values;
+  assert.strictEqual(decisions.length, 2, 'header + one decision row');
+  assert.strictEqual(decisions[1][1], 'GB5004');
+  assert.strictEqual(decisions[1][2], 'confirmed');
+  assert.strictEqual(decisions[1][8], 'Tukar kod app: PB5004 → GB5004', 'the original TINDAKAN is kept for audit');
+}
+
+// 10. Only superusers may confirm.
+{
+  const app = makeApp();
+  app.requireLogin_ = function () { return { email: 'lecturer@unisza.edu.my', name: 'LECTURER', faculty: 'FBK' }; };
+  app.ppsEditorRoles_ = function () { return []; };
+  assert.throws(function () {
+    app.saveRegisterDecisionApi({ kod: 'GB5004' }, 'tok');
+  }, /superusers/);
 }
 
 console.log('programme register contract: OK');

@@ -3525,7 +3525,9 @@ function sendPdfEmailApi(mqaCode, email, fileId, sessionToken, faculty) {
 
 var REGISTER_TAB_ = 'ProgrammeRegister_Map';
 var REGISTER_VERIFY_TAB_ = 'ProgrammeRegister_Verify';
-var REGISTER_CACHE_KEY_ = 'ggn_register_map_v4';
+var REGISTER_DECISIONS_TAB_ = 'ProgrammeRegister_Decisions';
+var REGISTER_DECISION_HEADERS_ = ['MQACode', 'Kod','Decision','Note','ByName','ByEmail','ByRole','DecidedAt','PreviousTindakan'];
+var REGISTER_CACHE_KEY_ = 'ggn_register_map_v5';
 var REGISTER_CACHE_SECONDS_ = 300;
 
 /**
@@ -3590,6 +3592,17 @@ function programmeRegisterPayload_(includeOld) {
   var visible = raw.filter(function (entry) { return !entry.superseded; });
   var shown = includeOld ? raw : visible;
 
+  /* Superuser decisions are append-only in their own tab; the latest decision
+     per register code overrides the sheet's TINDAKAN text. */
+  var decisions = registerDecisionsMap_(ss);
+  shown.forEach(function (entry) {
+    var decision = decisions[entry.kod] || null;
+    entry.confirmed = !!decision && decision.decision === 'confirmed';
+    entry.confirmedBy = decision ? decision.byName : '';
+    entry.confirmedAt = decision ? decision.decidedAt : '';
+    entry.needsAction = !entry.confirmed && registerNeedsAction_(entry.tindakan);
+  });
+
   var links = registerLinks_(sheet);
   var faculties = registerFacet_(shown, 'faculty', 'facultyCode');
   var modes = registerFacet_(shown, 'mode', null);
@@ -3601,7 +3614,7 @@ function programmeRegisterPayload_(includeOld) {
       active: visible.filter(function (e) { return e.aktif; }).length,
       inactive: visible.filter(function (e) { return !e.aktif; }).length,
       noApp: visible.filter(function (e) { return !e.mqa; }).length,
-      action: visible.filter(function (e) { return registerNeedsAction_(e.tindakan); }).length
+      action: visible.filter(function (e) { return e.needsAction; }).length
     },
     faculties: faculties,
     modes: modes,
@@ -3810,4 +3823,95 @@ function registerPermission_(session, owner, appRows) {
   })[0];
   if (partner) return { level: 'partner', canEdit: true };
   return { level: 'other', canEdit: false };
+}
+
+
+/* ── Register decisions (append-only audit) ─────────────────────────────── */
+
+function ensureRegisterDecisionsTab_(ss) {
+  var sheet = ss.getSheetByName(REGISTER_DECISIONS_TAB_);
+  if (sheet) return sheet;
+  sheet = ss.insertSheet(REGISTER_DECISIONS_TAB_);
+  sheet.appendRow(REGISTER_DECISION_HEADERS_);
+  return sheet;
+}
+
+/** Latest decision per register code, keyed by Kod. */
+function registerDecisionsMap_(ss) {
+  var map = {};
+  var sheet = ss.getSheetByName(REGISTER_DECISIONS_TAB_);
+  if (!sheet) return map;
+  var values = sheet.getDataRange().getValues();
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    var kod = String(row[1] || '').trim();
+    if (!kod) continue;
+    map[kod] = {
+      decision: String(row[2] || '').trim().toLowerCase(),
+      byName: String(row[4] || '').trim(),
+      decidedAt: row[7] instanceof Date
+        ? Utilities.formatDate(row[7], TIME_ZONE_, 'dd MMM yyyy, HH:mm')
+        : String(row[7] || '').trim()
+    };
+  }
+  return map;
+}
+
+function clearRegisterCache_() {
+  try {
+    var cache = CacheService.getScriptCache();
+    cache.remove(REGISTER_CACHE_KEY_);
+    cache.remove(REGISTER_CACHE_KEY_ + '_all');
+  } catch (e) { /* cache is an optimisation */ }
+}
+
+/**
+ * One button per row: a superuser marks the register/app mapping as confirmed.
+ * The sheet TINDAKAN is never rewritten — the decision is appended here so the
+ * audit trail, and the original text, survive.
+ */
+function saveRegisterDecisionApi(payload, sessionToken) {
+  var user = requireLogin_(sessionToken);
+  if (!registerIsSuperuser_(user)) {
+    throw new Error('Only PPS superusers may confirm a programme mapping.');
+  }
+  var input = payload || {};
+  var kod = String(input.kod || '').trim();
+  var decision = String(input.decision || 'confirmed').trim().toLowerCase();
+  if (!kod) throw new Error('Register code is required.');
+  if (decision !== 'confirmed') throw new Error('Unsupported decision.');
+
+  var ss = programmeSpreadsheet_();
+  var sheet = ensureRegisterDecisionsTab_(ss);
+
+  var register = ss.getSheetByName(REGISTER_TAB_);
+  var mqa = '';
+  var previous = '';
+  if (register) {
+    var cols = registerColumns_(register.getDataRange().getValues()[0] || []);
+    var data = register.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (registerCell_(data[i], cols.kod) === kod) {
+        mqa = registerCell_(data[i], cols.mqa);
+        previous = registerCell_(data[i], cols.tindakan);
+        break;
+      }
+    }
+  }
+
+  sheet.appendRow([
+    mqa,
+    kod,
+    'confirmed',
+    String(input.note || '').trim(),
+    String(user.name || '').trim(),
+    String(user.email || '').trim(),
+    ppsEditorRoles_(user).join(', '),
+    new Date(),
+    previous
+  ]);
+  SpreadsheetApp.flush();
+  clearRegisterCache_();
+
+  return programmeRegisterPayload_(false);
 }

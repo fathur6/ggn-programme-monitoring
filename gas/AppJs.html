@@ -35,6 +35,7 @@
         reg: { status: 'all', fac: '', mode: '', app: '', action: false, q: '', sortKey: 'kod', sortDir: 1, showOld: false, mqa: BOOT.focusMqa || '', loading: false },
         programme: BOOT.registerProgramme || null,
         programmeError: null,
+        regNotice: '',
         faculties: BOOT.faculties || [],
         changeOpen: false,
         changeSaving: false,
@@ -706,11 +707,13 @@
 
         /* ── programme register ───────────────────────────────────── */
         regNeedsAction: function (row) {
+          if (row && typeof row.needsAction === 'boolean') return row.needsAction;
           var text = String(row && row.tindakan || '').trim();
           if (!text) return false;
           return !/^app sudah guna kod semasa/i.test(text);
         },
         regPadananKey: function (row) {
+          if (row && row.confirmed) return 'confirmed';
           var text = String(row && row.tindakan || '').trim();
           if (!text) return '';
           if (/^app sudah guna kod semasa/i.test(text)) return 'done';
@@ -723,6 +726,7 @@
         regPadananLabel: function (row) {
           var key = this.regPadananKey(row);
           if (!key) return '';
+          if (key === 'confirmed') return this.t('register_confirmed');
           if (key === 'done') return this.t('reg_match_done');
           if (key === 'change') return this.t('reg_match_change');
           if (key === 'old') return this.t('reg_match_old');
@@ -731,10 +735,26 @@
         },
         regPadananClass: function (row) {
           var key = this.regPadananKey(row);
+          if (key === 'confirmed') return 'reg-chip-good';
           if (key === 'change') return 'reg-chip-warn';
           if (key === 'old') return 'reg-chip-bad';
           if (key === 'confirm') return 'reg-chip-info';
           return 'reg-chip-plain';
+        },
+        regConfirm: function (row) {
+          var self = this;
+          if (!row || !row.kod) return;
+          if (!window.confirm(this.t('register_confirm_ask'))) return;
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              if (payload && payload.rows) self.register = payload;
+              self.regNotice = self.t('register_confirm_done');
+              setTimeout(function () { self.regNotice = ''; }, 4000);
+            })
+            .withFailureHandler(function (err) {
+              self.regNotice = err && err.message ? err.message : 'Unable to save the decision.';
+            })
+            .saveRegisterDecisionApi({ kod: row.kod, decision: 'confirmed' }, this.sessionToken);
         },
         regSheetHref: function (tab, sheetRow) {
           var links = this.register && this.register.links;
