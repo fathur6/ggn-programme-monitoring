@@ -49,7 +49,10 @@
             </div>
             <div class="cv-item">
               <span class="cv-label">{{ t('lbl_prog_code') }}</span>
-              <span class="cv-value">{{ detail.progCode || '—' }}</span>
+              <span class="cv-value">
+                {{ detail.registerCode || detail.progCode || '—' }}
+                <span v-if="detail.registerCode && detail.progCode && detail.registerCode !== detail.progCode" class="cv-legacy-inline">{{ t('register_was') }} {{ detail.progCode }}</span>
+              </span>
             </div>
             <div class="cv-item">
               <span class="cv-label">{{ t('lbl_faculty') }}</span>

@@ -136,14 +136,16 @@
               <span class="reg-chip reg-status" :class="{ 'is-off': !row.aktif }"><span class="reg-dot"></span>{{ row.aktif ? t('register_active') : t('register_inactive') }}</span>
             </td>
             <td>
-              <a v-if="canUseWorkboard && regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
-                <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
-              </a>
-              <span v-else-if="regPadananLabel(row)" class="reg-chip" :class="regPadananClass(row)" :title="canUseWorkboard ? row.tindakan : t('register_links_pps')">{{ regPadananLabel(row) }}</span>
-              <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
-              <button v-if="canUseWorkboard && !row.confirmed && regPadananKey(row) && regPadananKey(row) !== 'done'"
-                      type="button" class="reg-check" @click="regConfirm(row)" :title="t('register_confirm_action')"
-                      :aria-label="t('register_confirm_action') + ' ' + row.kod">✔</button>
+              <span class="reg-match">
+                <a v-if="canUseWorkboard && regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
+                  <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
+                </a>
+                <span v-else-if="regPadananLabel(row)" class="reg-chip" :class="regPadananClass(row)" :title="canUseWorkboard ? row.tindakan : t('register_links_pps')">{{ regPadananLabel(row) }}</span>
+                <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
+                <button v-if="canUseWorkboard && !row.confirmed && regPadananKey(row) && regPadananKey(row) !== 'done'"
+                        type="button" class="reg-check" @click="regConfirm(row)" :title="t('register_confirm_action')"
+                        :aria-label="t('register_confirm_action') + ' ' + row.kod">✔</button>
+              </span>
             </td>
           </tr>
         </tbody>
