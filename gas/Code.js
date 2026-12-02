@@ -350,7 +350,8 @@ function renderProgrammeListPage_(session) {
 }
 
 function renderRegisterPage_(session, mqaCode) {
-  var includeOld = ppsEditorRoles_(session).length > 0;
+  /* doGet passes the wrapper {user, token}; roles live on session.user. */
+  var includeOld = ppsEditorRoles_(session.user).length > 0;
   var focus = String(mqaCode || '').trim();
   var programme = null;
   if (focus) {
