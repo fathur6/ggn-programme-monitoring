@@ -223,4 +223,19 @@ function makeApp(overrides) {
   }, /superusers/);
 }
 
+// 11. The directory shows the register (G) code, matched by MQA + faculty.
+{
+  const app = makeApp();
+  const programmes = [
+    { mqaCode: 'MQA/FA5571', faculty: 'FBK', progCode: 'PB5004' },
+    { mqaCode: 'MQA/FA5572', faculty: 'FPP', progCode: 'PB5005' },
+    { mqaCode: 'MQA/FA9999', faculty: 'FKI', progCode: 'PX9999' }
+  ];
+  const mapped = app.attachRegisterCodes_(programmes);
+  assert.strictEqual(mapped[0].registerCode, 'GB5004', 'same faculty: exact match');
+  assert.strictEqual(mapped[1].registerCode, 'GB5005', 'other faculty: falls back to the MQA code');
+  assert.strictEqual(mapped[2].registerCode, '', 'no register row leaves the stored code alone');
+  assert.strictEqual(mapped[0].progCode, 'PB5004', 'the stored programme code is never rewritten');
+}
+
 console.log('programme register contract: OK');

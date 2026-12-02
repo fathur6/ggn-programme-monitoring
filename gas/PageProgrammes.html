@@ -175,7 +175,10 @@
                   <div class="flex items-center justify-between">
                     <div class="flex-1">
                       <div class="font-medium">{{ p.name }}</div>
-                      <div class="text-sm text-muted mt-1">{{ p.mqaCode }} · {{ p.progCode || '—' }}</div>
+                      <div class="text-sm text-muted mt-1">
+                        {{ p.mqaCode }} · {{ p.registerCode || p.progCode || '—' }}
+                        <span v-if="p.registerCode && p.progCode && p.registerCode !== p.progCode">({{ t('register_was') }} {{ p.progCode }})</span>
+                      </div>
                     </div>
                     <span class="state-chip">{{ p.level }}</span>
                   </div>

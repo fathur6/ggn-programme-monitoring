@@ -4,7 +4,7 @@
             <h2 class="detail-title">{{ detail.name }}</h2>
             <div class="detail-meta">
               <span class="code-cell">{{ detail.mqaCode }}</span>
-              <span v-if="detail.progCode" class="code-cell">{{ detail.progCode }}</span>
+              <span v-if="detail.registerCode || detail.progCode" class="code-cell">{{ detail.registerCode || detail.progCode }}</span>
               <span class="code-cell">{{ detail.level }}</span>
               <span class="code-cell">{{ detail.facultyFull || detail.faculty }}</span>
             </div>

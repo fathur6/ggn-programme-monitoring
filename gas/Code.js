@@ -402,6 +402,7 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
       nameMy: programme.nameMy,
       mqaCode: programme.mqaCode,
       progCode: programme.progCode,
+      registerCode: registerCodeForProgramme_(programme),
       nec: programme.nee || '',
       mode: programme.mode || 'Research',
       canEdit: canEditProgramme_(programme, session.user),
@@ -2265,9 +2266,41 @@ function adminDirectoryEntries_() {
 function getProgrammesApi(sessionToken) {
   requireLogin_(sessionToken);
   // University-wide visibility; editing is scoped separately by canEditProgramme_.
-  return getProgrammes_().map(function (programme) {
-    return programme;
+  return attachRegisterCodes_(getProgrammes_());
+}
+
+/**
+ * The register holds the current (G) code while the Programme tab may still hold
+ * the old one. Match on MQA + faculty first, then fall back to the MQA code, so
+ * the directory can show the current code without touching stored records.
+ */
+function registerCodeIndex_() {
+  var payload = programmeRegisterPayload_(false);
+  var byKey = {};
+  var byMqa = {};
+  payload.rows.forEach(function (row) {
+    if (!row.mqa || !row.kod) return;
+    if (!byMqa[row.mqa]) byMqa[row.mqa] = row.kod;
+    var key = row.mqa + '::' + String(row.facultyCode || '').toUpperCase();
+    if (!byKey[key]) byKey[key] = row.kod;
   });
+  return { byKey: byKey, byMqa: byMqa };
+}
+
+function attachRegisterCodes_(programmes) {
+  var index = registerCodeIndex_();
+  (programmes || []).forEach(function (programme) {
+    var key = programme.mqaCode + '::' + String(programme.faculty || '').toUpperCase();
+    programme.registerCode = index.byKey[key] || index.byMqa[programme.mqaCode] || '';
+  });
+  return programmes;
+}
+
+function registerCodeForProgramme_(programme) {
+  if (!programme) return '';
+  var index = registerCodeIndex_();
+  var key = programme.mqaCode + '::' + String(programme.faculty || '').toUpperCase();
+  return index.byKey[key] || index.byMqa[programme.mqaCode] || '';
 }
 
 function requireProgrammeFacultyAccess_(mqaCode, session, facultyHint) {
