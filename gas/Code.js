@@ -351,7 +351,7 @@ function renderProgrammeListPage_(session) {
 
 function renderRegisterPage_(session, mqaCode) {
   /* doGet passes the wrapper {user, token}; roles live on session.user. */
-  var includeOld = ppsEditorRoles_(session.user).length > 0;
+  var includeOld = registerIsSuperuser_(session.user);
   var focus = String(mqaCode || '').trim();
   var programme = null;
   if (focus) {
@@ -2366,6 +2366,15 @@ function programmeTabName_(programme) {
  * Editing rights: the owning faculty may edit its own programmes; PPS staff may
  * only edit when they hold a PPS role (TDA, PJK or PPA). Everyone else reads.
  */
+/**
+ * True for the register superusers: the PPS editor roles. Every caller must pass
+ * the user object (requireLogin_ / session.user), never the {user, token}
+ * wrapper, because the roles are keyed by the account email.
+ */
+function registerIsSuperuser_(user) {
+  return ppsEditorRoles_(user).length > 0;
+}
+
 function ppsEditorRoles_(session) {
   if (!session || !session.email) return [];
   return reviewRolesFor_(session.email).filter(function (role) {
@@ -3525,7 +3534,7 @@ var REGISTER_CACHE_SECONDS_ = 300;
  */
 function getProgrammeRegisterApi(sessionToken, includeOld) {
   var session = requireLogin_(sessionToken);
-  return programmeRegisterPayload_(includeOld && ppsEditorRoles_(session).length > 0);
+  return programmeRegisterPayload_(includeOld && registerIsSuperuser_(session));
 }
 
 function programmeRegisterPayload_(includeOld) {
@@ -3765,7 +3774,7 @@ function getRegisterProgrammeApi(sessionToken, mqaCode) {
   var code = String(mqaCode || '').trim();
   if (!code) throw new Error('Kod MQA diperlukan.');
 
-  var payload = programmeRegisterPayload_(ppsEditorRoles_(session).length > 0);
+  var payload = programmeRegisterPayload_(registerIsSuperuser_(session));
   /* The programme page always shows one row per programme; the old code stays
      as the "was ..." caption on the current row. */
   var rows = payload.rows.filter(function (row) { return row.mqa === code && !row.superseded; });
@@ -3793,7 +3802,7 @@ function getRegisterProgrammeApi(sessionToken, mqaCode) {
 
 /** PPS > owner faculty > sharing faculty > read only. */
 function registerPermission_(session, owner, appRows) {
-  if (ppsEditorRoles_(session).length) return { level: 'pps', canEdit: true };
+  if (registerIsSuperuser_(session)) return { level: 'pps', canEdit: true };
   var faculty = String(session.faculty || '');
   if (owner && String(owner.faculty || '') === faculty) return { level: 'owner', canEdit: true };
   var partner = (appRows || []).filter(function (programme) {

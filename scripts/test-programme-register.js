@@ -164,4 +164,23 @@ function makeApp(overrides) {
   assert.strictEqual(programme.permission.level, 'owner');
 }
 
+// 8. Superuser detection uses the user object, not the {user, token} wrapper.
+{
+  const app = makeApp();
+  app.ppsEditorRoles_ = function (session) {
+    return session && session.email === 'sup@unisza.edu.my' ? ['TDA_PPS'] : [];
+  };
+  const superuser = { email: 'sup@unisza.edu.my', faculty: 'ADMIN', isAdmin: true };
+  const normal = { email: 'lecturer@unisza.edu.my', faculty: 'FBK', isAdmin: false };
+  const wrapper = { user: superuser, token: 'tok' };
+
+  assert.strictEqual(app.registerIsSuperuser_(superuser), true, 'PPS role holder is a superuser');
+  assert.strictEqual(app.registerIsSuperuser_(normal), false, 'a faculty user is not a superuser');
+  assert.strictEqual(app.registerIsSuperuser_(null), false, 'no user means no superuser');
+  assert.strictEqual(JSON.stringify(app.ppsEditorRoles_(wrapper)), '[]',
+    'the {user, token} wrapper has no email — this was the original bug');
+  assert.strictEqual(app.registerIsSuperuser_(wrapper.user), true,
+    'the wrapper user is still detected when passed directly');
+}
+
 console.log('programme register contract: OK');
