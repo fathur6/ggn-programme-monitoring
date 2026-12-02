@@ -316,7 +316,7 @@ function doGet(e) {
       return jsonResponse_(backfillPdfLog_());
     }
     if (page === 'review') return renderReviewAdminPage_(session);
-    if (page === 'register') return renderRegisterPage_(session);
+    if (page === 'register') return renderRegisterPage_(session, String(params.mqaCode || '').trim());
     if (page === 'detail') {
       var mqaCode = String(params.mqaCode || '').trim();
       if (mqaCode) {
@@ -349,14 +349,27 @@ function renderProgrammeListPage_(session) {
   });
 }
 
-function renderRegisterPage_(session) {
+function renderRegisterPage_(session, mqaCode) {
   var includeOld = ppsEditorRoles_(session).length > 0;
-  return renderPage_('PageProgrammeRegister', APP_SHORT_NAME_ + ' — Daftar program', {
+  var focus = String(mqaCode || '').trim();
+  var programme = null;
+  if (focus) {
+    try {
+      programme = getRegisterProgrammeApi(session.token, focus);
+    } catch (err) {
+      programme = null;
+    }
+  }
+  return renderPage_('PageProgrammeRegister',
+    APP_SHORT_NAME_ + (focus ? ' — ' + focus : ' — Daftar program'), {
     page: 'register',
     user: session.user,
     token: session.token,
     baseUrl: deploymentUrl_(),
-    register: programmeRegisterPayload_(includeOld),
+    register: programmeRegisterPayload_(false),
+    registerProgramme: programme,
+    focusMqa: focus,
+    canSeeOld: includeOld,
     canManageReview: canManageReview_(session.user)
   });
 }
@@ -3501,7 +3514,7 @@ function sendPdfEmailApi(mqaCode, email, fileId, sessionToken, faculty) {
 
 var REGISTER_TAB_ = 'ProgrammeRegister_Map';
 var REGISTER_VERIFY_TAB_ = 'ProgrammeRegister_Verify';
-var REGISTER_CACHE_KEY_ = 'ggn_register_map_v2';
+var REGISTER_CACHE_KEY_ = 'ggn_register_map_v4';
 var REGISTER_CACHE_SECONDS_ = 300;
 
 /**
@@ -3514,6 +3527,7 @@ function getProgrammeRegisterApi(sessionToken, includeOld) {
 }
 
 function programmeRegisterPayload_(includeOld) {
+  REGISTER_PROGRAMMES_CACHE_ = null;
   var cache = CacheService.getScriptCache();
   var cacheKey = REGISTER_CACHE_KEY_ + (includeOld ? '_all' : '');
   var cached = cache.get(cacheKey);
@@ -3631,19 +3645,56 @@ function registerNeedsAction_(tindakan) {
  * Short faculty code. Prefers the code the app already stores for the faculty
  * (FKI, FPP, ...) and falls back to initials so a new faculty still renders.
  */
+var REGISTER_FACULTY_CODES_ = {
+  'FAKULTI BAHASA DAN KOMUNIKASI': 'FBK',
+  'FAKULTI BIOSUMBER & INDUSTRI MAKANAN': 'FBIM',
+  'FAKULTI FARMASI': 'FF',
+  'FAKULTI INFORMATIK & KOMPUTERAN': 'FIK',
+  'FAKULTI PENGAJIAN KONTEMPORARI ISLAM': 'FKI',
+  'FAKULTI PERNIAGAAN DAN PENGURUSAN': 'FPP',
+  'FAKULTI PERUBATAN': 'FP',
+  'FAKULTI PERUBATAN VETERINAR': 'FPV',
+  'FAKULTI REKA BENTUK INOVATIF DAN TEKNOLOGI': 'FRIT',
+  'FAKULTI SAINS KESIHATAN': 'FSK',
+  'FAKULTI SAINS SOSIAL GUNAAN': 'FSSG',
+  'FAKULTI UNDANG-UNDANG & HUBUNGAN ANTARABANGSA': 'FUHA',
+  'INSTITUT PENYELIDIKAN ALAM SEKITAR PANTAI TIMUR': 'ESERI',
+  'INSTITUT PENYELIDIKAN PRODUK & KETAMADUNAN MELAYU ISLAM': 'INSPIRE'
+};
+
+/**
+ * The register stores faculty names in Malay while the app stores them in
+ * English, so name matching alone cannot find the code: an explicit table
+ * covers the current faculties and initials cover anything new.
+ */
+var REGISTER_FACULTY_CACHE_ = {};
+var REGISTER_PROGRAMMES_CACHE_ = null;
+
+/** getProgrammes_ reads the sheet; the register build asks for it repeatedly. */
+function registerProgrammes_() {
+  if (!REGISTER_PROGRAMMES_CACHE_) REGISTER_PROGRAMMES_CACHE_ = getProgrammes_();
+  return REGISTER_PROGRAMMES_CACHE_;
+}
+
 function registerFacultyCode_(facultyName) {
-  var name = String(facultyName || '').trim();
+  var name = String(facultyName || '').trim().replace(/\s+/g, ' ');
   if (!name) return '';
+  var key = name.toUpperCase();
+  if (REGISTER_FACULTY_CACHE_[key]) return REGISTER_FACULTY_CACHE_[key];
+  var explicit = REGISTER_FACULTY_CODES_[key];
+  if (explicit) { REGISTER_FACULTY_CACHE_[key] = explicit; return explicit; }
   var wanted = registerNormaliseFaculty_(name);
-  var match = getProgrammes_().filter(function (programme) {
+  var match = registerProgrammes_().filter(function (programme) {
     return registerNormaliseFaculty_(programme.facultyFull) === wanted;
   })[0];
-  if (match && match.faculty) return match.faculty;
+  if (match && match.faculty) { REGISTER_FACULTY_CACHE_[key] = match.faculty; return match.faculty; }
   var words = name.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean).filter(function (word) {
     return ['FAKULTI', 'INSTITUT', 'DAN'].indexOf(word.toUpperCase()) === -1 && word !== '&';
   });
   var prefix = /^INSTITUT/i.test(name) ? 'I' : 'F';
-  return prefix + words.map(function (word) { return word.charAt(0); }).join('').toUpperCase();
+  var derived = prefix + words.map(function (word) { return word.charAt(0); }).join('').toUpperCase();
+  REGISTER_FACULTY_CACHE_[key] = derived;
+  return derived;
 }
 
 function registerNormaliseFaculty_(value) {
@@ -3713,8 +3764,10 @@ function getRegisterProgrammeApi(sessionToken, mqaCode) {
   if (!code) throw new Error('Kod MQA diperlukan.');
 
   var payload = programmeRegisterPayload_(ppsEditorRoles_(session).length > 0);
-  var rows = payload.rows.filter(function (row) { return row.mqa === code; });
-  var appRows = getProgrammes_().filter(function (programme) { return programme.mqaCode === code; });
+  /* The programme page always shows one row per programme; the old code stays
+     as the "was ..." caption on the current row. */
+  var rows = payload.rows.filter(function (row) { return row.mqa === code && !row.superseded; });
+  var appRows = registerProgrammes_().filter(function (programme) { return programme.mqaCode === code; });
   var owner = appRows.filter(function (programme) {
     return programme.role === PROGRAMME_ROLE_OWNER_;
   })[0] || appRows[0] || null;

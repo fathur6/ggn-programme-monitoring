@@ -4,6 +4,49 @@ GGN MQF 2.0 programme information and mapping module.
 
 Google Apps Script web application for managing MQF 2.0 programme information at the UniSZA Graduate School.
 
+## Features
+
+| Module | What it does |
+|---|---|
+| Programme directory | Every postgraduate programme, grouped by level and faculty, with search and the admin entry point. |
+| Programme information | PEO and PLO records with MQF domain, Bloom taxonomy, SDG/SC/TF mappings, PDF export and the review history. |
+| **Programme register** | The PPS register as **one code per programme**: status, faculty, mode, in-app and needs-action filters, sorting, search and CSV export. |
+| **Register programme page** | One MQA reference: owner faculty, the faculties that share it, every register code and the link into the programme information page. |
+| **MQA workboard** | Each matching chip opens the exact source row in `Programme` or `ProgrammeRegister_Verify`, so PPS fixes a code without hunting through the sheet. |
+| Review cycle | Sessions, cut-off dates, per-faculty progress and the submission status of each programme. |
+| Access control | Google sign-in, faculty ownership, sharing copies per faculty and PPS roles (PJK, TDA, PPA, PP). |
+| Trilingual interface | English, Bahasa Melayu and Arabic for all interface text; academic content stays in the language it was issued in. |
+
+### Programme register
+
+One row per programme. Old `P` codes whose `G` successor exists are treated as
+migration artefacts: they are hidden from everyone and only PPS can reveal them,
+so the directory never shows the same programme twice.
+
+![Programme register](docs/screenshots/programme-register.png)
+
+### Register programme page
+
+One MQA reference shows the owner faculty, the faculties that share the code and
+every register code for it. The owner/sharing rule follows the app: both may
+edit their own copy, any other faculty reads.
+
+![Register programme page](docs/screenshots/register-programme.png)
+
+### Programme information
+
+PEO and PLO records, MQF domain, Bloom taxonomy, SDG/SC/TF mappings, PDF export
+and the programme review history.
+
+![Programme information](docs/screenshots/programme-detail.png)
+
+### Review status and reference map
+
+Live review progress for the open cycle, plus SDG / SC / TF coverage across all
+programmes.
+
+![Review status and reference map](docs/screenshots/programme-dashboard.png)
+
 ## Lightweight Iteration (v34 baseline)
 
 The lightweight branch (`lightweight/v34-sdg-plo-mapping`) replaces the modular application with the compact v34 deployment baseline: `gas/Code.js`, `gas/Index.html`, and `gas/appsscript.json`. SDG/SC mappings for the PhD programmes `MQA/FA5573` and `MQA/FA5574` sit on `PLO10` (`PLO10 → SDG12 → SC8`); Masters programmes keep `PLO11`. PDF download uses Drive's native conversion (no `UrlFetchApp`) with hidden gridlines.
@@ -30,6 +73,8 @@ session plus the page data on the server, so each page arrives already populated
 |---|---|---|
 | `?page=programmes` (default) | `PageProgrammes.html` | Programme directory, grouped by level and faculty |
 | `?page=detail&mqaCode=MQA/FA5589` | `PageProgrammeDetail.html` | PEO/PLO records, editor and PDF for one programme |
+| `?page=register` | `PageProgrammeRegister.html` | Programme register: one code per programme, filters, CSV and the MQA workboard |
+| `?page=register&mqaCode=MQA/FA5594` | `PageProgrammeRegister.html` | One MQA reference: owner and sharing faculties, every register code |
 | any page without a valid session | `AccessDenied.html` | Domain / registration / access message with a retry link |
 
 Shared files: `Index.html` (shell), `Styles.html` (CSS), `AppJs.html` (one Vue

@@ -109,6 +109,14 @@ function makeApp(overrides) {
   assert.ok(payload.rows.some(function (row) { return row.kod === 'PT5012'; }), 'PT5012 has no pair and stays');
 }
 
+// 3b. Malay register names map to the app's faculty codes.
+{
+  const app = makeApp();
+  assert.strictEqual(app.registerFacultyCode_('FAKULTI BAHASA DAN KOMUNIKASI'), 'FBK');
+  assert.strictEqual(app.registerFacultyCode_('FAKULTI REKA BENTUK INOVATIF DAN TEKNOLOGI'), 'FRIT');
+  assert.strictEqual(app.registerFacultyCode_('FAKULTI BARU TANPA KOD'), 'FBTK');
+}
+
 // 4. Sheet links point at the exact row that needs the fix.
 {
   const app = makeApp();

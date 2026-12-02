@@ -30,8 +30,9 @@
         mapDetail: null,
         changes: BOOT.changes || [],
         register: BOOT.register || null,
-        reg: { status: 'all', fac: '', mode: '', app: '', action: false, q: '', sortKey: 'kod', sortDir: 1, showOld: false, mqa: '', loading: false },
-        programme: null,
+        canSeeOld: !!BOOT.canSeeOld,
+        reg: { status: 'all', fac: '', mode: '', app: '', action: false, q: '', sortKey: 'kod', sortDir: 1, showOld: false, mqa: BOOT.focusMqa || '', loading: false },
+        programme: BOOT.registerProgramme || null,
         programmeError: null,
         faculties: BOOT.faculties || [],
         changeOpen: false,
@@ -755,9 +756,9 @@
         },
         regTitle: function (text) {
           var lower = { 'dan': 1, 'of': 1, 'in': 1, 'and': 1, 'for': 1, 'the': 1, 'di': 1, 'ke': 1, 'bagi': 1 };
-          return String(text || '').toLowerCase().split(' ').map(function (word, index) {
+          return String(text || '').replace(/\s*\([A-Z]+\)\s*$/, '').toLowerCase().split(' ').map(function (word, index) {
             if (!word) return word;
-            if (index > 0 && lower[word]) return word;
+            if (/^\(?[a-z]{1,5}\)?$/.test(word) && index > 0 && lower[word.replace(/[()]/g, '')]) return word;
             return word.split('-').map(function (part) {
               return part ? part.charAt(0).toUpperCase() + part.slice(1) : part;
             }).join('-');
@@ -786,32 +787,18 @@
           this.reg.status = 'all'; this.reg.fac = ''; this.reg.mode = ''; this.reg.app = '';
           this.reg.action = false; this.reg.q = '';
         },
+        regGo: function (url) {
+          /* The register pages are server-rendered so a programme link is a real
+             URL that can be bookmarked and shared. */
+          try { (window.top || window).location.href = url; }
+          catch (e) { window.location.href = url; }
+        },
         regOpen: function (mqa) {
-          var self = this;
           if (!mqa) return;
-          this.reg.mqa = mqa;
-          this.reg.loading = true;
-          this.programme = null;
-          this.programmeError = null;
-          try { history.replaceState(null, '', location.pathname + location.search + '#mqa=' + encodeURIComponent(mqa)); } catch (e) {}
-          google.script.run
-            .withSuccessHandler(function (payload) {
-              self.programme = payload;
-              self.reg.loading = false;
-              window.scrollTo(0, 0);
-            })
-            .withFailureHandler(function (err) {
-              self.programmeError = err && err.message ? err.message : 'Unable to load this programme.';
-              self.reg.loading = false;
-            })
-            .getRegisterProgrammeApi(this.sessionToken, mqa);
+          this.regGo(this.baseUrl + '?page=register&mqaCode=' + encodeURIComponent(mqa));
         },
         regBack: function () {
-          this.reg.mqa = '';
-          this.programme = null;
-          this.programmeError = null;
-          try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
-          window.scrollTo(0, 0);
+          this.regGo(this.baseUrl + '?page=register');
         },
         regReload: function () {
           var self = this;
@@ -855,10 +842,7 @@
           if (this.canManageReview && !this.summary) this.loadSummary();
         }
         if (this.review && this.review.currentText) this.review.draft = this.review.currentText;
-        if (this.register) {
-          var m = (location.hash || '').match(/mqa=([^&]+)/);
-          if (m) this.regOpen(decodeURIComponent(m[1]));
-        }
+
       }
     });
   }
