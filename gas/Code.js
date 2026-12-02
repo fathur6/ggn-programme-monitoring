@@ -52,7 +52,7 @@ var TF_CODES_BY_MQF_DOMAIN_ = {
 };
 var MAX_PLO_COUNT_ = 11;
 var PROGRAMME_SPREADSHEET_ID_ = '1w5xrwoLJ7HpSZ_emgwqoGr-YcRVb7Zuq3KuDSmhUf6o';
-var APP_VERSION_ = '2.6.3';
+var APP_VERSION_ = '2.7.0';
 var PDF_FOLDER_ID_ = '1W6FeqkIyIj_rTi8IzrbM7DLb1qprAX57';
 /**
  * Single-workbook rule: programme records, PDF storage and the USER/ADMIN login
@@ -316,6 +316,7 @@ function doGet(e) {
       return jsonResponse_(backfillPdfLog_());
     }
     if (page === 'review') return renderReviewAdminPage_(session);
+    if (page === 'register') return renderRegisterPage_(session);
     if (page === 'detail') {
       var mqaCode = String(params.mqaCode || '').trim();
       if (mqaCode) {
@@ -345,6 +346,18 @@ function renderProgrammeListPage_(session) {
     canManageReview: canManageReview_(session.user),
     reviewSummary: canManageReview_(session.user) ? reviewSummaryPayload_() : null,
     maps: referenceMapsPayload_()
+  });
+}
+
+function renderRegisterPage_(session) {
+  var includeOld = ppsEditorRoles_(session).length > 0;
+  return renderPage_('PageProgrammeRegister', APP_SHORT_NAME_ + ' — Daftar program', {
+    page: 'register',
+    user: session.user,
+    token: session.token,
+    baseUrl: deploymentUrl_(),
+    register: programmeRegisterPayload_(includeOld),
+    canManageReview: canManageReview_(session.user)
   });
 }
 
@@ -3475,4 +3488,262 @@ function sendPdfEmailApi(mqaCode, email, fileId, sessionToken, faculty) {
   GmailApp.sendEmail(to, subject, body, options);
 
   return { sent: true, to: to, filename: filename, from: from };
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * Programme register  (?page=register)
+ *
+ * The PPS register lives in the same workbook as the app, tab
+ * ProgrammeRegister_Map. A row is one register code; an old P code whose G
+ * successor also exists is a migration artefact and is hidden unless a PPS
+ * editor asks for it, so the page always shows one code per programme.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+var REGISTER_TAB_ = 'ProgrammeRegister_Map';
+var REGISTER_VERIFY_TAB_ = 'ProgrammeRegister_Verify';
+var REGISTER_CACHE_KEY_ = 'ggn_register_map_v2';
+var REGISTER_CACHE_SECONDS_ = 300;
+
+/**
+ * Register payload for the page. Cached for a few minutes because the register
+ * changes on a working cadence, not on every page view.
+ */
+function getProgrammeRegisterApi(sessionToken, includeOld) {
+  var session = requireLogin_(sessionToken);
+  return programmeRegisterPayload_(includeOld && ppsEditorRoles_(session).length > 0);
+}
+
+function programmeRegisterPayload_(includeOld) {
+  var cache = CacheService.getScriptCache();
+  var cacheKey = REGISTER_CACHE_KEY_ + (includeOld ? '_all' : '');
+  var cached = cache.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+
+  var ss = programmeSpreadsheet_();
+  var sheet = ss.getSheetByName(REGISTER_TAB_);
+  if (!sheet) throw new Error('Tab "' + REGISTER_TAB_ + '" tidak ditemui dalam workbook.');
+
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) throw new Error('Tab "' + REGISTER_TAB_ + '" kosong.');
+  var cols = registerColumns_(values[0]);
+
+  var raw = [];
+  var byCode = {};
+  var i;
+  for (i = 1; i < values.length; i++) {
+    var row = values[i];
+    var kod = registerCell_(row, cols.kod);
+    if (!kod) continue;
+    var entry = {
+      kod: kod,
+      jenis: registerCell_(row, cols.jenis),
+      pair: registerCell_(row, cols.pair),
+      bm: registerCell_(row, cols.bm),
+      bi: registerCell_(row, cols.bi),
+      faculty: registerCell_(row, cols.faculty),
+      mode: registerCell_(row, cols.mode),
+      nec: registerCell_(row, cols.nec),
+      status: registerCell_(row, cols.status).toUpperCase(),
+      inApp: registerCell_(row, cols.inApp).toUpperCase() === 'YA',
+      mqa: registerCell_(row, cols.mqa),
+      tindakan: registerCell_(row, cols.tindakan),
+      sourceRow: i + 1
+    };
+    entry.aktif = entry.status === 'AKTIF';
+    entry.isOldCode = /^LAMA/i.test(entry.jenis);
+    raw.push(entry);
+    byCode[entry.kod] = entry;
+  }
+
+  raw.forEach(function (entry) {
+    var partner = entry.pair ? byCode[entry.pair] : null;
+    entry.superseded = entry.isOldCode && !!partner && !/^LAMA/i.test(partner.jenis);
+    entry.oldCode = !entry.isOldCode && partner && /^LAMA/i.test(partner.jenis) ? partner.kod : '';
+    entry.facultyCode = registerFacultyCode_(entry.faculty);
+  });
+
+  var visible = raw.filter(function (entry) { return !entry.superseded; });
+  var shown = includeOld ? raw : visible;
+
+  var links = registerLinks_(sheet);
+  var faculties = registerFacet_(shown, 'faculty', 'facultyCode');
+  var modes = registerFacet_(shown, 'mode', null);
+
+  var payload = {
+    rows: shown,
+    totals: {
+      programmes: visible.length,
+      active: visible.filter(function (e) { return e.aktif; }).length,
+      inactive: visible.filter(function (e) { return !e.aktif; }).length,
+      noApp: visible.filter(function (e) { return !e.mqa; }).length,
+      action: visible.filter(function (e) { return registerNeedsAction_(e.tindakan); }).length
+    },
+    faculties: faculties,
+    modes: modes,
+    links: links,
+    includeOld: !!includeOld,
+    asAt: Utilities.formatDate(new Date(), TIME_ZONE_, 'dd MMM yyyy, HH:mm')
+  };
+
+  try {
+    cache.put(cacheKey, JSON.stringify(payload), REGISTER_CACHE_SECONDS_);
+  } catch (e) { /* a payload over the cache limit still renders */ }
+  return payload;
+}
+
+function registerColumns_(header) {
+  var map = {};
+  (header || []).forEach(function (value, index) {
+    var key = String(value || '').trim().toUpperCase().replace(/\s+/g, ' ');
+    if (key) map[key] = index;
+  });
+  var cols = {
+    kod: map['KOD DAFTAR'],
+    jenis: map['JENIS KOD'],
+    pair: map['KOD PASANGAN'],
+    bm: map['NAMA PROGRAM BM'],
+    bi: map['NAMA PROGRAM BI'],
+    faculty: map['FAKULTI'],
+    mode: map['KAEDAH'],
+    nec: map['KOD NEC'],
+    status: map['STATUS DAFTAR'],
+    inApp: map['ADA DALAM APP'],
+    mqa: map['MQA CODE (APP)'],
+    tindakan: map['TINDAKAN']
+  };
+  if (cols.kod === undefined) throw new Error('Kolum KOD DAFTAR tidak ditemui dalam tab register.');
+  return cols;
+}
+
+function registerCell_(row, index) {
+  if (index === undefined || index === null) return '';
+  return String(row[index] === undefined || row[index] === null ? '' : row[index]).trim().replace(/\s+/g, ' ');
+}
+
+/** True when the TINDAKAN text still asks for work (not "App sudah guna kod semasa"). */
+function registerNeedsAction_(tindakan) {
+  var text = String(tindakan || '').trim();
+  if (!text) return false;
+  return !/^app sudah guna kod semasa/i.test(text);
+}
+
+/**
+ * Short faculty code. Prefers the code the app already stores for the faculty
+ * (FKI, FPP, ...) and falls back to initials so a new faculty still renders.
+ */
+function registerFacultyCode_(facultyName) {
+  var name = String(facultyName || '').trim();
+  if (!name) return '';
+  var wanted = registerNormaliseFaculty_(name);
+  var match = getProgrammes_().filter(function (programme) {
+    return registerNormaliseFaculty_(programme.facultyFull) === wanted;
+  })[0];
+  if (match && match.faculty) return match.faculty;
+  var words = name.replace(/[()]/g, ' ').split(/\s+/).filter(Boolean).filter(function (word) {
+    return ['FAKULTI', 'INSTITUT', 'DAN'].indexOf(word.toUpperCase()) === -1 && word !== '&';
+  });
+  var prefix = /^INSTITUT/i.test(name) ? 'I' : 'F';
+  return prefix + words.map(function (word) { return word.charAt(0); }).join('').toUpperCase();
+}
+
+function registerNormaliseFaculty_(value) {
+  return String(value || '').toUpperCase().replace(/\([A-Z]+\)/g, ' ')
+    .replace(/\b(FACULTY|FAKULTI|INSTITUTE|INSTITUT)\b/g, ' ')
+    .replace(/\b(OF|DAN)\b/g, ' ').replace(/&/g, ' ')
+    .replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function registerFacet_(rows, field, codeField) {
+  var seen = {};
+  var out = [];
+  rows.forEach(function (row) {
+    var name = row[field];
+    if (!name || seen[name]) return;
+    seen[name] = true;
+    out.push({ name: name, code: codeField ? row[codeField] : '', count: 0 });
+  });
+  out.forEach(function (item) {
+    item.count = rows.filter(function (row) { return row[field] === item.name; }).length;
+  });
+  out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  return out;
+}
+
+/** Sheet ids and row numbers so a workboard chip can open the exact source row. */
+function registerLinks_(registerSheet) {
+  var ss = programmeSpreadsheet_();
+  var programmeSheet = ss.getSheetByName('Programme');
+  var verifySheet = ss.getSheetByName(REGISTER_VERIFY_TAB_);
+  var appRows = {};
+  var verifyRows = {};
+  var i;
+
+  if (programmeSheet) {
+    var pv = programmeSheet.getDataRange().getValues();
+    for (i = 1; i < pv.length; i++) {
+      var mqa = String(pv[i][2] || '').trim();
+      if (mqa && !appRows[mqa]) appRows[mqa] = i + 1;
+    }
+  }
+  if (verifySheet) {
+    var vv = verifySheet.getDataRange().getValues();
+    for (i = 1; i < vv.length; i++) {
+      var kod = String(vv[i][3] || '').trim();
+      if (kod) verifyRows[kod] = i + 1;
+    }
+  }
+
+  return {
+    spreadsheetId: PROGRAMME_SPREADSHEET_ID_,
+    programmeGid: programmeSheet ? programmeSheet.getSheetId() : '',
+    verifyGid: verifySheet ? verifySheet.getSheetId() : '',
+    mapGid: registerSheet ? registerSheet.getSheetId() : '',
+    appRows: appRows,
+    verifyRows: verifyRows
+  };
+}
+
+/**
+ * One MQA reference for the programme page: the register codes plus the app
+ * rows that establish which faculty owns the code and which share it.
+ */
+function getRegisterProgrammeApi(sessionToken, mqaCode) {
+  var session = requireLogin_(sessionToken);
+  var code = String(mqaCode || '').trim();
+  if (!code) throw new Error('Kod MQA diperlukan.');
+
+  var payload = programmeRegisterPayload_(ppsEditorRoles_(session).length > 0);
+  var rows = payload.rows.filter(function (row) { return row.mqa === code; });
+  var appRows = getProgrammes_().filter(function (programme) { return programme.mqaCode === code; });
+  var owner = appRows.filter(function (programme) {
+    return programme.role === PROGRAMME_ROLE_OWNER_;
+  })[0] || appRows[0] || null;
+  var sharing = appRows.filter(function (programme) {
+    return !owner || programme.faculty !== owner.faculty;
+  });
+
+  return {
+    mqaCode: code,
+    rows: rows,
+    appRows: appRows,
+    owner: owner ? { faculty: owner.faculty, facultyFull: owner.facultyFull } : null,
+    sharing: sharing.map(function (programme) {
+      return { faculty: programme.faculty, facultyFull: programme.facultyFull };
+    }),
+    permission: registerPermission_(session, owner, appRows),
+    links: payload.links,
+    asAt: payload.asAt
+  };
+}
+
+/** PPS > owner faculty > sharing faculty > read only. */
+function registerPermission_(session, owner, appRows) {
+  if (ppsEditorRoles_(session).length) return { level: 'pps', canEdit: true };
+  var faculty = String(session.faculty || '');
+  if (owner && String(owner.faculty || '') === faculty) return { level: 'owner', canEdit: true };
+  var partner = (appRows || []).filter(function (programme) {
+    return String(programme.faculty || '') === faculty;
+  })[0];
+  if (partner) return { level: 'partner', canEdit: true };
+  return { level: 'other', canEdit: false };
 }

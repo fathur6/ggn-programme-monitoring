@@ -29,6 +29,10 @@
         mapTab: 'sdg',
         mapDetail: null,
         changes: BOOT.changes || [],
+        register: BOOT.register || null,
+        reg: { status: 'all', fac: '', mode: '', app: '', action: false, q: '', sortKey: 'kod', sortDir: 1, showOld: false, mqa: '', loading: false },
+        programme: null,
+        programmeError: null,
         faculties: BOOT.faculties || [],
         changeOpen: false,
         changeSaving: false,
@@ -98,6 +102,56 @@
         },
         reviewUrl: function () {
           return this.baseUrl + '?page=review';
+        },
+        registerUrl: function () {
+          return this.baseUrl + '?page=register';
+        },
+        regBase: function () {
+          return this.register && this.register.rows ? this.register.rows : [];
+        },
+        regCounts: function () {
+          var rows = this.regBase;
+          return {
+            active: rows.filter(function (row) { return row.aktif; }).length,
+            inactive: rows.filter(function (row) { return !row.aktif; }).length,
+            noApp: rows.filter(function (row) { return !row.mqa; }).length,
+            action: rows.filter(function (row) { return this.regNeedsAction(row); }, this).length
+          };
+        },
+        regDirty: function () {
+          return this.reg.status !== 'all' || !!this.reg.fac || !!this.reg.mode || !!this.reg.app || this.reg.action || !!this.reg.q;
+        },
+        regRows: function () {
+          var state = this.reg;
+          var query = String(state.q || '').toLowerCase();
+          var list = this.regBase.filter(function (row) {
+            if (state.status === 'aktif' && !row.aktif) return false;
+            if (state.status === 'tidak' && row.aktif) return false;
+            if (state.fac && row.faculty !== state.fac) return false;
+            if (state.mode && row.mode !== state.mode) return false;
+            if (state.app === 'ya' && !row.mqa) return false;
+            if (state.app === 'tidak' && row.mqa) return false;
+            if (state.action && !this.regNeedsAction(row)) return false;
+            if (!query) return true;
+            var hay = [row.kod, row.oldCode, row.bm, row.bi, row.mqa, row.nec, row.faculty, row.mode].join(' ').toLowerCase();
+            return hay.indexOf(query) !== -1;
+          }, this);
+          var key = state.sortKey;
+          var dir = state.sortDir;
+          list.sort(function (a, b) {
+            var x, y;
+            if (key === 'aktif') { x = a.aktif ? 1 : 0; y = b.aktif ? 1 : 0; }
+            else if (key === 'mqa') { x = a.mqa || 'zzz'; y = b.mqa || 'zzz'; }
+            else { x = String(a[key] || '').toUpperCase(); y = String(b[key] || '').toUpperCase(); }
+            if (x < y) return -dir;
+            if (x > y) return dir;
+            return String(a.kod).localeCompare(String(b.kod));
+          });
+          return list;
+        },
+        programmeActiveCount: function () {
+          if (!this.programme || !this.programme.rows) return 0;
+          return this.programme.rows.filter(function (row) { return row.aktif; }).length;
         },
         mapCards: function () {
           if (!this.maps) return [];
@@ -646,7 +700,150 @@
             this.editError = err && err.message ? err.message : 'Unable to save this record.';
             this.saving = false;
           }
-        }
+        },
+
+        /* ── programme register ───────────────────────────────────── */
+        regNeedsAction: function (row) {
+          var text = String(row && row.tindakan || '').trim();
+          if (!text) return false;
+          return !/^app sudah guna kod semasa/i.test(text);
+        },
+        regPadananKey: function (row) {
+          var text = String(row && row.tindakan || '').trim();
+          if (!text) return '';
+          if (/^app sudah guna kod semasa/i.test(text)) return 'done';
+          if (/^tukar kod app/i.test(text)) return 'change';
+          if (/^app guna kod lama/i.test(text)) return 'old';
+          if (/padan nama\+fakulti/i.test(text)) return 'confirm';
+          if (/semak manual/i.test(text)) return 'manual';
+          return 'confirm';
+        },
+        regPadananLabel: function (row) {
+          var key = this.regPadananKey(row);
+          if (!key) return '';
+          if (key === 'done') return this.t('reg_match_done');
+          if (key === 'change') return this.t('reg_match_change');
+          if (key === 'old') return this.t('reg_match_old');
+          if (key === 'manual') return this.t('reg_match_manual');
+          return this.t('reg_match_confirm');
+        },
+        regPadananClass: function (row) {
+          var key = this.regPadananKey(row);
+          if (key === 'change') return 'reg-chip-warn';
+          if (key === 'old') return 'reg-chip-bad';
+          if (key === 'confirm') return 'reg-chip-info';
+          return 'reg-chip-plain';
+        },
+        regSheetHref: function (tab, sheetRow) {
+          var links = this.register && this.register.links;
+          if (!links || !sheetRow) return '';
+          var gid = tab === 'programme' ? links.programmeGid : (tab === 'verify' ? links.verifyGid : links.mapGid);
+          if (!gid) return '';
+          return 'https://docs.google.com/spreadsheets/d/' + links.spreadsheetId +
+            '/edit#gid=' + gid + '&range=A' + sheetRow + ':P' + sheetRow;
+        },
+        /* Workboard: the padanan chip opens the exact row that needs the fix. */
+        regPadananHref: function (row) {
+          var links = this.register && this.register.links;
+          if (!links) return '';
+          var key = this.regPadananKey(row);
+          if (!key || key === 'done') return '';
+          if (key === 'change' || key === 'old') return this.regSheetHref('programme', links.appRows[row.mqa]);
+          var verifyRow = links.verifyRows[row.kod];
+          if (verifyRow) return this.regSheetHref('verify', verifyRow);
+          return this.regSheetHref('programme', links.appRows[row.mqa]);
+        },
+        regTitle: function (text) {
+          var lower = { 'dan': 1, 'of': 1, 'in': 1, 'and': 1, 'for': 1, 'the': 1, 'di': 1, 'ke': 1, 'bagi': 1 };
+          return String(text || '').toLowerCase().split(' ').map(function (word, index) {
+            if (!word) return word;
+            if (index > 0 && lower[word]) return word;
+            return word.split('-').map(function (part) {
+              return part ? part.charAt(0).toUpperCase() + part.slice(1) : part;
+            }).join('-');
+          }).join(' ');
+        },
+        registerFacCode: function (row) {
+          return String(row && row.facultyCode || '');
+        },
+        registerShareHint: function (row) {
+          var count = this.regBase.filter(function (item) { return item.mqa && item.mqa === row.mqa; }).length;
+          return count > 1 ? ' · ' + count : '';
+        },
+        regSort: function (key) {
+          if (this.reg.sortKey === key) this.reg.sortDir = -this.reg.sortDir;
+          else { this.reg.sortKey = key; this.reg.sortDir = 1; }
+        },
+        regArrow: function (key) {
+          if (this.reg.sortKey !== key) return '▲';
+          return this.reg.sortDir === 1 ? '▲' : '▼';
+        },
+        regAria: function (key) {
+          if (this.reg.sortKey !== key) return 'none';
+          return this.reg.sortDir === 1 ? 'ascending' : 'descending';
+        },
+        regReset: function () {
+          this.reg.status = 'all'; this.reg.fac = ''; this.reg.mode = ''; this.reg.app = '';
+          this.reg.action = false; this.reg.q = '';
+        },
+        regOpen: function (mqa) {
+          var self = this;
+          if (!mqa) return;
+          this.reg.mqa = mqa;
+          this.reg.loading = true;
+          this.programme = null;
+          this.programmeError = null;
+          try { history.replaceState(null, '', location.pathname + location.search + '#mqa=' + encodeURIComponent(mqa)); } catch (e) {}
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              self.programme = payload;
+              self.reg.loading = false;
+              window.scrollTo(0, 0);
+            })
+            .withFailureHandler(function (err) {
+              self.programmeError = err && err.message ? err.message : 'Unable to load this programme.';
+              self.reg.loading = false;
+            })
+            .getRegisterProgrammeApi(this.sessionToken, mqa);
+        },
+        regBack: function () {
+          this.reg.mqa = '';
+          this.programme = null;
+          this.programmeError = null;
+          try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+          window.scrollTo(0, 0);
+        },
+        regReload: function () {
+          var self = this;
+          google.script.run
+            .withSuccessHandler(function (payload) { self.register = payload; })
+            .withFailureHandler(function (err) {
+              self.error = err && err.message ? err.message : 'Unable to reload the register.';
+            })
+            .getProgrammeRegisterApi(this.sessionToken, !!this.reg.showOld);
+        },
+        regDetailUrl: function (row) {
+          var mqa = (row && row.mqa) || (this.programme && this.programme.mqaCode) || '';
+          if (!mqa) return this.listUrl;
+          return this.baseUrl + '?page=detail&mqaCode=' + encodeURIComponent(mqa);
+        },
+        regExportCsv: function () {
+          var head = ['Kod', 'Nama BM', 'Nama BI', 'MQA', 'NEC', 'Fakulti', 'Kaedah', 'Status', 'Tindakan'];
+          var lines = [head.join(',')];
+          this.regRows.forEach(function (row) {
+            lines.push([row.kod, row.bm, row.bi, row.mqa, row.nec, row.faculty, row.mode,
+              row.aktif ? 'AKTIF' : 'TIDAK AKTIF', row.tindakan].map(function (value) {
+              return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"';
+            }).join(','));
+          });
+          var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+          var link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'programme-register.csv';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+        },
       },
       mounted: function () {
         try {
@@ -658,6 +855,10 @@
           if (this.canManageReview && !this.summary) this.loadSummary();
         }
         if (this.review && this.review.currentText) this.review.draft = this.review.currentText;
+        if (this.register) {
+          var m = (location.hash || '').match(/mqa=([^&]+)/);
+          if (m) this.regOpen(decodeURIComponent(m[1]));
+        }
       }
     });
   }

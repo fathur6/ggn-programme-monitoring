@@ -1,0 +1,247 @@
+<!-- Programme register (?page=register) — one code per programme, MQA workboard. -->
+
+<div v-if="register && !reg.mqa">
+  <div class="page-intro compact-intro">
+    <p class="eyebrow">{{ t('register_eyebrow') }}</p>
+    <h2 class="page-title">{{ t('register_title') }}</h2>
+    <p class="page-lede">{{ t('register_lede') }}</p>
+    <div class="intro-actions">
+      <a class="btn btn-outline btn-sm" :href="listUrl" target="_top" rel="noopener">← {{ t('register_back') }}</a>
+      <button type="button" class="btn btn-ghost btn-sm" @click="regExportCsv">⭳ {{ t('register_export') }}</button>
+      <span class="spacer"></span>
+      <span class="reg-asat">{{ t('register_as_at') }} {{ register.asAt }}</span>
+    </div>
+  </div>
+
+  <div class="reg-kpis">
+    <div class="reg-kpi">
+      <span class="reg-kpi-label">{{ t('register_kpi_programmes') }}</span>
+      <span class="reg-kpi-value">{{ regBase.length }}</span>
+      <span class="reg-kpi-note">{{ reg.showOld ? t('register_kpi_hint_old') : t('register_kpi_hint_single') }}</span>
+    </div>
+    <div class="reg-kpi">
+      <span class="reg-kpi-label">{{ t('register_active') }}</span>
+      <span class="reg-kpi-value">{{ regCounts.active }}</span>
+      <span class="reg-kpi-note">{{ t('register_kpi_active_hint') }}</span>
+    </div>
+    <div class="reg-kpi">
+      <span class="reg-kpi-label">{{ t('register_inactive') }}</span>
+      <span class="reg-kpi-value reg-muted">{{ regCounts.inactive }}</span>
+      <span class="reg-kpi-note">{{ t('register_kpi_inactive_hint') }}</span>
+    </div>
+    <div class="reg-kpi">
+      <span class="reg-kpi-label">{{ t('register_no_app') }}</span>
+      <span class="reg-kpi-value reg-warn">{{ regCounts.noApp }}</span>
+      <span class="reg-kpi-note">&nbsp;</span>
+    </div>
+    <div class="reg-kpi">
+      <span class="reg-kpi-label">{{ t('register_needs_action') }}</span>
+      <span class="reg-kpi-value reg-warn">{{ regCounts.action }}</span>
+      <span class="reg-kpi-note">&nbsp;</span>
+    </div>
+  </div>
+
+  <div class="reg-filters">
+    <div class="reg-filter-row">
+      <div class="reg-segments" role="group" :aria-label="t('register_col_status')">
+        <button type="button" :aria-pressed="String(reg.status === 'all')" @click="reg.status = 'all'">{{ t('register_all') }} <span class="reg-count">{{ regBase.length }}</span></button>
+        <button type="button" :aria-pressed="String(reg.status === 'aktif')" @click="reg.status = 'aktif'">{{ t('register_active') }} <span class="reg-count">{{ regCounts.active }}</span></button>
+        <button type="button" :aria-pressed="String(reg.status === 'tidak')" @click="reg.status = 'tidak'">{{ t('register_inactive') }} <span class="reg-count">{{ regCounts.inactive }}</span></button>
+      </div>
+
+      <select class="reg-select" v-model="reg.fac" :aria-label="t('register_col_faculty')">
+        <option value="">{{ t('register_faculty_all') }}</option>
+        <option v-for="fac in register.faculties" :key="fac.name" :value="fac.name">{{ fac.code }} — {{ fac.name }}</option>
+      </select>
+
+      <select class="reg-select" v-model="reg.mode" :aria-label="t('register_col_mode')">
+        <option value="">{{ t('register_mode_all') }}</option>
+        <option v-for="mode in register.modes" :key="mode.name" :value="mode.name">{{ mode.name }}</option>
+      </select>
+
+      <select class="reg-select" v-model="reg.app" :aria-label="t('register_no_app')">
+        <option value="">{{ t('register_app_all') }}</option>
+        <option value="ya">{{ t('register_app_yes') }}</option>
+        <option value="tidak">{{ t('register_app_no') }}</option>
+      </select>
+
+      <label class="reg-toggle" :class="{ 'is-on': reg.action }">
+        <input type="checkbox" v-model="reg.action"> {{ t('register_needs_action') }} <span class="reg-count">{{ regCounts.action }}</span>
+      </label>
+
+      <label v-if="canManageReview" class="reg-toggle" :class="{ 'is-on': reg.showOld }" :title="t('register_show_old')">
+        <input type="checkbox" v-model="reg.showOld" @change="regReload"> {{ t('register_show_old') }} <span class="reg-tag">PPS</span>
+      </label>
+
+      <button type="button" class="btn btn-ghost btn-sm" v-if="regDirty" @click="regReset">↺ {{ t('register_reset') }}</button>
+    </div>
+
+    <div class="reg-filter-row">
+      <div class="reg-search-wrap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#93939f" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input class="reg-search" v-model.trim="reg.q" type="search" :placeholder="t('register_search')" :aria-label="t('register_search')">
+      </div>
+      <div class="reg-result" aria-live="polite">
+        <strong>{{ regRows.length }}</strong> / {{ regBase.length }} {{ t('register_programme_count') }}
+      </div>
+    </div>
+  </div>
+
+  <div class="reg-card">
+    <div class="table-wrap">
+      <table class="reg-table">
+        <colgroup>
+          <col style="width:120px"><col><col style="width:150px"><col style="width:74px">
+          <col style="width:96px"><col style="width:112px"><col style="width:118px"><col style="width:158px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th scope="col" :aria-sort="regAria('kod')"><button type="button" @click="regSort('kod')">{{ t('register_col_code') }} <span class="reg-arrow">{{ regArrow('kod') }}</span></button></th>
+            <th scope="col" :aria-sort="regAria('bm')"><button type="button" @click="regSort('bm')">{{ t('register_col_name') }} <span class="reg-arrow">{{ regArrow('bm') }}</span></button></th>
+            <th scope="col" :aria-sort="regAria('mqa')"><button type="button" @click="regSort('mqa')">{{ t('register_col_mqa') }} <span class="reg-arrow">{{ regArrow('mqa') }}</span></button></th>
+            <th scope="col" :aria-sort="regAria('nec')"><button type="button" @click="regSort('nec')">{{ t('register_col_nec') }} <span class="reg-arrow">{{ regArrow('nec') }}</span></button></th>
+            <th scope="col">{{ t('register_col_faculty') }}</th>
+            <th scope="col">{{ t('register_col_mode') }}</th>
+            <th scope="col" :aria-sort="regAria('aktif')"><button type="button" @click="regSort('aktif')">{{ t('register_col_status') }} <span class="reg-arrow">{{ regArrow('aktif') }}</span></button></th>
+            <th scope="col">{{ t('register_col_match') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in regRows" :key="row.kod" :class="{ 'is-inactive': !row.aktif }">
+            <td>
+              <button type="button" class="reg-code" @click="regOpen(row.mqa)" :disabled="!row.mqa" :title="row.mqa ? row.mqa : t('register_no_app')">{{ row.kod }}</button>
+              <span v-if="row.isOldCode" class="reg-chip reg-chip-plain">{{ t('register_show_old') }}</span>
+              <div v-if="row.oldCode" class="reg-code-old">{{ t('register_was') }} {{ row.oldCode }}</div>
+            </td>
+            <td>
+              <div class="reg-name-bm">{{ regTitle(row.bm) }}</div>
+              <div class="reg-name-bi">{{ regTitle(row.bi) }}</div>
+            </td>
+            <td>
+              <template v-if="row.mqa">
+                <button type="button" class="reg-link" @click="regOpen(row.mqa)" :title="row.mqa + registerShareHint(row)">{{ row.mqa }}</button>
+              </template>
+              <template v-else>
+                <span class="reg-muted">—</span>
+                <span class="reg-chip reg-chip-info">{{ t('register_no_app') }}</span>
+              </template>
+            </td>
+            <td><span class="reg-nec">{{ row.nec || '—' }}</span></td>
+            <td><span class="reg-chip">{{ registerFacCode(row) }}</span></td>
+            <td><span class="reg-chip">{{ row.mode }}</span></td>
+            <td>
+              <span class="reg-chip reg-status" :class="{ 'is-off': !row.aktif }"><span class="reg-dot"></span>{{ row.aktif ? t('register_active') : t('register_inactive') }}</span>
+            </td>
+            <td>
+              <a v-if="regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
+                <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
+              </a>
+              <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="!regRows.length" class="reg-empty">
+      <strong>{{ t('register_empty') }}</strong>
+      {{ t('register_empty_hint') }}
+      <button type="button" class="btn btn-outline btn-sm" @click="regReset">{{ t('register_reset') }}</button>
+    </div>
+  </div>
+</div>
+
+<div v-else-if="reg.mqa" class="reg-programme">
+  <div class="page-intro compact-intro">
+    <a class="btn btn-outline btn-sm" href="#" @click.prevent="regBack">← {{ t('register_back') }}</a>
+  </div>
+
+  <div v-if="programmeError" class="alert alert-error">{{ programmeError }}</div>
+  <div v-else-if="!programme" class="loading-panel">Loading…</div>
+
+  <template v-else>
+    <div class="page-intro" style="padding-top:0">
+      <p class="eyebrow">PROGRAMME · {{ programme.mqaCode }}</p>
+      <h2 class="page-title">{{ regTitle(programme.rows.length ? programme.rows[0].bm : programme.mqaCode) }}</h2>
+      <p class="page-lede">{{ programme.rows.length ? regTitle(programme.rows[0].bi) : '' }}</p>
+      <div class="reg-meta-row">
+        <span class="reg-meta">{{ programme.mqaCode }}</span>
+        <span class="reg-meta" v-if="programme.rows.length">NEC <strong>{{ programme.rows[0].nec || '—' }}</strong></span>
+        <span class="reg-meta">{{ t('register_codes') }} <strong>{{ programme.rows.length }}</strong> · {{ t('register_active') }} <strong>{{ programmeActiveCount }}</strong></span>
+      </div>
+    </div>
+
+    <div class="reg-banner" :class="'is-' + programme.permission.level">
+      <strong v-if="programme.permission.level === 'pps'">{{ t('register_banner_pps') }}</strong>
+      <strong v-else-if="programme.permission.level === 'owner'">{{ t('register_banner_owner') }}</strong>
+      <strong v-else-if="programme.permission.level === 'partner'">{{ t('register_banner_partner') }}</strong>
+      <strong v-else>{{ t('register_banner_other') }}</strong>
+    </div>
+
+    <section class="reg-panel">
+      <h3>{{ t('register_faculties') }}</h3>
+      <div class="reg-fac-owner">
+        <span class="reg-chip reg-chip-info">{{ t('register_owner') }}</span>
+        <span class="reg-fac-code" v-if="programme.owner">{{ programme.owner.faculty }}</span>
+        <span class="reg-fac-name">{{ programme.owner ? regTitle(programme.owner.facultyFull) : '—' }}</span>
+      </div>
+      <div class="reg-chips" style="margin-top:12px">
+        <span class="reg-chip">{{ t('register_sharing') }}</span>
+        <span class="reg-chip" v-for="fac in programme.sharing" :key="fac.faculty" :title="fac.facultyFull">{{ fac.faculty }}</span>
+        <span v-if="!programme.sharing.length" class="reg-muted" style="font-size:13px">{{ t('register_no_share') }}</span>
+      </div>
+    </section>
+
+    <section class="reg-panel">
+      <h3>{{ t('register_codes') }} ({{ programme.rows.length }})</h3>
+      <div class="table-wrap">
+        <table class="reg-table reg-table-tight">
+          <colgroup><col style="width:130px"><col style="width:150px"><col style="width:118px"><col style="width:118px"><col><col style="width:140px"></colgroup>
+          <thead>
+            <tr>
+              <th>{{ t('register_col_code') }}</th>
+              <th>{{ t('register_col_faculty') }}</th>
+              <th>{{ t('register_col_mode') }}</th>
+              <th>{{ t('register_col_status') }}</th>
+              <th>{{ t('register_col_match') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in programme.rows" :key="row.kod" :class="{ 'is-inactive': !row.aktif }">
+              <td>
+                <div class="reg-code-static">{{ row.kod }}</div>
+                <div v-if="row.oldCode" class="reg-code-old">{{ t('register_was') }} {{ row.oldCode }}</div>
+              </td>
+              <td><span class="reg-chip">{{ row.facultyCode }}</span></td>
+              <td><span class="reg-chip">{{ row.mode }}</span></td>
+              <td><span class="reg-chip reg-status" :class="{ 'is-off': !row.aktif }"><span class="reg-dot"></span>{{ row.aktif ? t('register_active') : t('register_inactive') }}</span></td>
+              <td>
+                <a v-if="regPadananHref(row)" class="reg-chip-link" :href="regPadananHref(row)" target="_blank" rel="noopener" :title="row.tindakan">
+                  <span class="reg-chip" :class="regPadananClass(row)">{{ regPadananLabel(row) }} ↗</span>
+                </a>
+                <span v-else class="reg-muted" style="font-size:12px">{{ regPadananLabel(row) }}</span>
+              </td>
+              <td>
+                <a class="btn btn-outline btn-sm" :href="regDetailUrl(row)" target="_top" rel="noopener">{{ t('register_open_programme') }} →</a>
+              </td>
+            </tr>
+            <tr v-if="!programme.rows.length">
+              <td colspan="6" class="reg-muted" style="font-size:13px">{{ t('register_empty') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="reg-hint">{{ t('register_codes_hint') }}</p>
+    </section>
+
+    <section class="reg-panel">
+      <h3>{{ t('register_info') }}</h3>
+      <p class="reg-hint" style="margin-top:0">{{ t('register_info_hint') }}</p>
+      <div class="intro-actions" style="margin-top:10px">
+        <a class="btn btn-primary btn-sm" :href="regDetailUrl(programme.rows[0] || {})" target="_top" rel="noopener">{{ t('register_open_programme') }} →</a>
+        <span v-if="!programme.permission.canEdit" class="reg-chip">{{ t('register_view_only') }}</span>
+      </div>
+    </section>
+  </template>
+</div>
