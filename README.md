@@ -254,6 +254,13 @@ clasp version "description of changes"
 clasp deploy -V <version> -i <deployment-id> -d "description"
 ```
 
+`clasp deploy -i` updates the deployment through the API. On 2026-12-09 that left
+the `/exec` URL answering with Drive's "You need permission" page while the
+deployment still showed its web app URL and "Anyone" access. Re-deploying the
+same version from **Manage deployments → Edit → Deploy** restored the URL. After
+any deploy, open the `/exec` URL once and confirm the app loads; if it does not,
+re-deploy from the editor UI and raise a new version.
+
 Local implementation verification does not run `clasp push` or `clasp deploy`.
 
 Do not commit `gas/Config.gs` or `gas/.clasp.json`. They contain deployment-specific configuration and credentials.
