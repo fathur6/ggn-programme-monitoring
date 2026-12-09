@@ -61,6 +61,7 @@ var PDF_FOLDER_ID_ = '1W6FeqkIyIj_rTi8IzrbM7DLb1qprAX57';
  */
 var USER_DIRECTORY_SHEET_NAME_ = 'USER';
 var ADMIN_DIRECTORY_SHEET_NAME_ = 'ADMIN';
+var ACCESS_REQUESTS_SHEET_NAME_ = 'AccessRequests';
 var PROGRAMME_ROLE_OWNER_ = 'Pemilik';
 var PROGRAMME_ROLE_PARTNER_ = 'Berkongsi';
 var PROGRAMME_PARTNER_TAB_SEPARATOR_ = '__';
@@ -2107,6 +2108,22 @@ function renderAccessPage_(state) {
   template.email = state.email || '';
   template.retryUrl = deploymentUrl_() + '?page=programmes';
   template.signInUrl = state.signInUrl || '';
+
+  /* A signed-in UniSZA account that is not in the directory can ask PPS for
+     access without leaving the page. Other refusals (no session, wrong domain)
+     show no form because the fix is to switch account first. */
+  var requesterEmail = String(state.email || signedInEmail_() || '').trim().toLowerCase();
+  var faculties = [];
+  try {
+    userDirectoryEntries_().forEach(function (entry) {
+      if (faculties.indexOf(entry.faculty) === -1) faculties.push(entry.faculty);
+    });
+    faculties.sort();
+  } catch (err) { faculties = []; }
+  template.faculties = faculties;
+  template.requesterEmail = requesterEmail;
+  template.canRequest = state.reason === 'not_registered' &&
+    /@unisza\.edu\.my$/.test(requesterEmail) && faculties.length > 0;
   return template.evaluate()
     .setTitle(APP_SHORT_NAME_ + ' — Akses')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
@@ -2159,6 +2176,103 @@ function findDirectoryEntryByEmail_(email) {
     return { email: target, name: users[0].name, position: users[0].position, faculty: users[0].faculty, isAdmin: false };
   }
   return null;
+}
+
+/**
+ * Access request from the "not registered" page. The request is appended to the
+ * AccessRequests worksheet and PPS is e-mailed; nothing is granted here. The
+ * requester's identity comes from the Google session, never from the form.
+ */
+function submitAccessRequestApi(payload) {
+  try {
+    var email = signedInEmail_();
+    if (!email) throw new Error('Sesi Google tidak dapat disahkan. Buka semula pautan sistem.');
+    if (!/@unisza\.edu\.my$/.test(email)) throw new Error('Hanya akaun @unisza.edu.my boleh memohon akses.');
+
+    var input = payload || {};
+    var name = String(input.name || '').trim();
+    var faculty = String(input.faculty || '').trim().toUpperCase();
+    var reason = String(input.reason || '').trim();
+    if (name.length < 3) throw new Error('Sila masukkan nama penuh anda.');
+    if (reason.length < 10) throw new Error('Sila nyatakan sebab permohonan (sekurang-kurangnya 10 aksara).');
+
+    var faculties = [];
+    userDirectoryEntries_().forEach(function (entry) {
+      if (faculties.indexOf(entry.faculty) === -1) faculties.push(entry.faculty);
+    });
+    if (faculties.indexOf(faculty) === -1) throw new Error('Sila pilih fakulti yang sah.');
+
+    var sheet = programmeSpreadsheet_().getSheetByName(ACCESS_REQUESTS_SHEET_NAME_);
+    if (!sheet) throw new Error('Sheet AccessRequests tidak ditemui dalam direktori.');
+    var values = sheet.getDataRange().getValues();
+    var header = (values[0] || []).map(function (h) { return String(h || '').trim(); });
+    var emailColumn = header.indexOf('RequesterEmail');
+    var statusColumn = header.indexOf('Status');
+    if (emailColumn < 0 || statusColumn < 0) throw new Error('Struktur sheet AccessRequests tidak lengkap.');
+
+    for (var i = 1; i < values.length; i++) {
+      var rowEmail = String(values[i][emailColumn] || '').trim().toLowerCase();
+      if (rowEmail !== email) continue;
+      if (String(values[i][statusColumn] || '').trim() === 'Pending') {
+        throw new Error('Permohonan anda masih menunggu kelulusan PPS. Sila cuba lagi kemudian.');
+      }
+    }
+
+    var requestId = 'AR-' + Utilities.getUuid().replace(/-/g, '').slice(0, 8).toUpperCase();
+    var requestedAt = Utilities.formatDate(new Date(), TIME_ZONE_, 'yyyy-MM-dd HH:mm:ss');
+    var record = {
+      RequestId: requestId,
+      RequesterEmail: email,
+      RequesterFaculty: faculty,
+      TargetFaculty: faculty,
+      MQACode: '',
+      Reason: 'Nama: ' + name + ' — ' + reason,
+      Scope: 'USER_DIRECTORY',
+      RequestedAt: requestedAt,
+      Status: 'Pending',
+      ApproverEmail: '',
+      ApprovedAt: '',
+      ExpiresAt: '',
+      RevokedAt: '',
+      DecisionNote: ''
+    };
+    sheet.appendRow(header.map(function (column) {
+      return Object.prototype.hasOwnProperty.call(record, column) ? record[column] : '';
+    }));
+    SpreadsheetApp.flush();
+
+    var notified = notifyAccessRequest_(record, name);
+    return { ok: true, requestId: requestId, notified: notified };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : String(err) };
+  }
+}
+
+function notifyAccessRequest_(record, name) {
+  try {
+    var admins = adminDirectoryEntries_().map(function (admin) { return admin.email; }).filter(Boolean);
+    if (!admins.length) return 0;
+    var lines = [
+      'Permohonan akses baharu untuk sistem ' + APP_SHORT_NAME_ + '.',
+      '',
+      'Nama: ' + name,
+      'E-mel: ' + record.RequesterEmail,
+      'Fakulti: ' + record.RequesterFaculty,
+      'Sebab: ' + String(record.Reason || '').replace(/^Nama: [^—]+— /, ''),
+      'ID permohonan: ' + record.RequestId,
+      'Diterima: ' + record.RequestedAt,
+      '',
+      'Untuk meluluskan: tambah e-mel ini dalam sheet USER (atau ADMIN) dengan fakulti dan peranan yang betul,',
+      'kemudian kemas kini Status dalam sheet AccessRequests kepada Approved.'
+    ];
+    GmailApp.sendEmail(admins.join(','), 'Permohonan akses — ' + record.RequesterFaculty + ' — ' + name, lines.join('\n'), {
+      name: 'Pusat Pengajian Siswazah UniSZA'
+    });
+    return admins.length;
+  } catch (err) {
+    console.error('Access request notification failed: ' + (err && err.message ? err.message : err));
+    return 0;
+  }
 }
 
 function issueSession_(session) {

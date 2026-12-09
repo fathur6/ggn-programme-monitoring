@@ -32,6 +32,37 @@
         <p class="text-sm text-muted" style="margin:0 0 20px">
           Pastikan pelayar ini sudah log masuk dengan akaun @unisza.edu.my, kemudian tekan Cuba lagi.
         </p>
+        <? if (canRequest) { ?>
+          <div style="border-top:1px solid var(--hairline);margin:20px 0 0;padding-top:18px">
+            <p style="margin:0 0 4px;font-weight:600">Minta akses</p>
+            <p class="text-sm text-muted" style="margin:0 0 12px">
+              Hantar permohonan kepada PPS. Akaun yang digunakan: <strong><?= requesterEmail ?></strong>.
+            </p>
+            <form id="access-request-form" autocomplete="off">
+              <div class="form-field" style="margin-bottom:12px">
+                <label for="request-name">Nama penuh</label>
+                <input id="request-name" name="name" type="text" required maxlength="120" placeholder="Nama seperti dalam direktori staf">
+              </div>
+              <div class="form-field" style="margin-bottom:12px">
+                <label for="request-faculty">Fakulti / institut</label>
+                <select id="request-faculty" name="faculty" required>
+                  <option value="">Pilih fakulti…</option>
+                  <? for (var i = 0; i < faculties.length; i++) { ?>
+                    <option value="<?= faculties[i] ?>"><?= faculties[i] ?></option>
+                  <? } ?>
+                </select>
+              </div>
+              <div class="form-field" style="margin-bottom:12px">
+                <label for="request-reason">Sebab permohonan</label>
+                <textarea id="request-reason" name="reason" required minlength="10" maxlength="800" rows="3"
+                  placeholder="Contoh: Saya koordinator program sarjana FPP dan perlu mengemas kini pemetaan MQF."></textarea>
+              </div>
+              <button class="btn btn-primary" id="request-submit" type="submit">Hantar permohonan</button>
+              <p class="text-sm" id="request-status" role="status" aria-live="polite" style="margin:12px 0 0"></p>
+            </form>
+          </div>
+        <? } ?>
+
         <? if (signInUrl) { ?>
           <a class="btn btn-primary" href="<?= signInUrl ?>" target="_blank" rel="noopener noreferrer">Pilih akaun Google UniSZA</a>
           <p class="text-sm text-muted" style="margin:12px 0 0">
@@ -43,5 +74,49 @@
       </div>
     </main>
   </div>
+  <script>
+    (function () {
+      var form = document.getElementById('access-request-form');
+      if (!form) return;
+      var button = document.getElementById('request-submit');
+      var status = document.getElementById('request-status');
+
+      function show(text, isError) {
+        status.textContent = text;
+        status.style.color = isError ? 'var(--error)' : 'var(--action-green, #0f7b3f)';
+      }
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var payload = {
+          name: form.elements.name.value.trim(),
+          faculty: form.elements.faculty.value,
+          reason: form.elements.reason.value.trim()
+        };
+        if (payload.name.length < 3) { show('Sila masukkan nama penuh anda.', true); return; }
+        if (!payload.faculty) { show('Sila pilih fakulti.', true); return; }
+        if (payload.reason.length < 10) { show('Sila nyatakan sebab permohonan (sekurang-kurangnya 10 aksara).', true); return; }
+
+        button.disabled = true;
+        show('Menghantar permohonan…', false);
+        google.script.run
+          .withSuccessHandler(function (result) {
+            button.disabled = false;
+            if (result && result.ok) {
+              form.reset();
+              show('Permohonan dihantar (ID ' + result.requestId + '). PPS dimaklumkan melalui e-mel.' +
+                (result.notified ? '' : ' E-mel tidak dapat dihantar, tetapi rekod tetap disimpan.'), false);
+            } else {
+              show((result && result.error) || 'Permohonan tidak dapat dihantar.', true);
+            }
+          })
+          .withFailureHandler(function (err) {
+            button.disabled = false;
+            show((err && err.message) || 'Ralat rangkaian. Cuba lagi.', true);
+          })
+          .submitAccessRequestApi(payload);
+      });
+    })();
+  </script>
 </body>
 </html>
