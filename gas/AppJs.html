@@ -59,6 +59,10 @@
         editError: null,
         adding: false,
         pdf: emptyPdf(),
+        // Shown after a PLO save: the sheet is current but the record PDF is not.
+        pdfPrompt: { open: false, busy: false },
+        // Stays true until a new PDF is generated, so the reminder cannot be lost.
+        pdfStale: false,
         editor: { open: false, type: '', draft: {} },
           mqfDomains: [
             { code: 'MQF 1', label: 'MQF1 — Knowledge and Understanding' },
@@ -566,6 +570,7 @@
               self.applyDetail(result || {});
               self.notice = (type === 'peo' ? 'PEO' : 'PLO') + ' added.';
               self.adding = false;
+              if (type === 'plo') self.openPdfPrompt();
             })
             .withFailureHandler(function (err) {
               self.detailError = err && err.message ? err.message : 'Unable to add ' + type.toUpperCase() + '.';
@@ -602,6 +607,23 @@
             })
             .getLatestPdfApi(this.detail.mqaCode, this.sessionToken, this.detail.faculty);
         },
+        /* ── "Update programme" reminder after a PLO save ───────────── */
+        openPdfPrompt: function () {
+          this.pdfStale = true;
+          this.pdfPrompt = { open: true, busy: false };
+        },
+        closePdfPrompt: function () {
+          if (this.pdfPrompt.busy) return;
+          // The warning banner keeps the reminder visible once the popup is gone.
+          this.pdfPrompt = { open: false, busy: false };
+        },
+        runPdfFromPrompt: function () {
+          if (this.pdfPrompt.busy) return;
+          // Guard a double click before Vue re-renders the closed dialog.
+          this.pdfPrompt = { open: false, busy: true };
+          // Reuses the header button's flow: generating, preview, download, email.
+          this.generatePdf();
+        },
         generatePdf: function () {
           var self = this;
           this.pdf = Object.assign(emptyPdf(), { open: true, generating: true });
@@ -616,6 +638,8 @@
               self.pdf.filename = result.filename;
               self.pdf.url = result.url;
               self.pdf.fileId = result.fileId;
+              // A fresh PDF now carries the latest PLO changes.
+              self.pdfStale = false;
             })
             .withFailureHandler(function (err) {
               self.pdf.generating = false;
@@ -690,10 +714,14 @@
             payload = this.editPayload();
             google.script.run
               .withSuccessHandler(function (result) {
+                var isPlo = self.editor.type === 'plo';
                 self.applyDetail(result || {});
-                self.notice = (self.editor.type === 'peo' ? 'PEO' : 'PLO') + ' updated.';
+                self.notice = (isPlo ? 'PLO' : 'PEO') + ' updated.';
                 self.saving = false;
                 self.closeEdit();
+                // The record is in the sheet, but the stored PDF is now stale:
+                // ask for "Update programme" so the change is preserved on paper.
+                if (isPlo) self.openPdfPrompt();
               })
               .withFailureHandler(function (err) {
                 self.editError = err && err.message ? err.message : 'Unable to save this record.';

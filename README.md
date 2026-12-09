@@ -38,6 +38,9 @@ edit their own copy, any other faculty reads.
 PEO and PLO records, MQF domain, Bloom taxonomy, SDG/SC/TF mappings, PDF export
 and the programme review history.
 
+After a PLO change is saved, the app asks for **Update programme** so a new PDF
+is generated; until then a banner marks the stored PDF as out of date.
+
 ![Programme information](docs/screenshots/programme-detail.png)
 
 ### Review status and reference map

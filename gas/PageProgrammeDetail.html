@@ -24,6 +24,12 @@
 
         <div v-if="detailError" class="alert alert-error">{{ detailError }}</div>
         <div v-if="notice" class="alert alert-success">{{ notice }}</div>
+        <div v-if="pdfStale" class="alert alert-warn" role="status">
+          {{ t('pdf_stale_reminder') }}
+          <button type="button" class="btn btn-outline btn-sm" style="margin-left:8px" @click="generatePdf" :disabled="pdf.generating">
+            {{ pdf.generating ? t('pdf_generating') : t('update_programme') }}
+          </button>
+        </div>
 
         <section class="section-card">
           <div class="section-heading">
@@ -567,6 +573,29 @@
               <button type="button" class="btn btn-primary" @click="closePdf">Done</button>
             </div>
           </template>
+        </div>
+      </section>
+    </div>
+
+    <div v-if="pdfPrompt.open" class="modal-backdrop" @click.self="closePdfPrompt">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="pdf-prompt-title">
+        <header class="modal-header">
+          <div>
+            <h2 id="pdf-prompt-title" class="modal-title">{{ t('pdf_stale_title') }}</h2>
+            <p class="modal-subtitle">{{ t('pdf_stale_body') }}</p>
+          </div>
+          <button type="button" class="modal-close" @click="closePdfPrompt" aria-label="Close">×</button>
+        </header>
+        <div class="modal-body">
+          <p class="text-sm text-muted" style="margin:0">
+            {{ t('update_programme') }} · <strong>{{ detail.name }}</strong>
+          </p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" @click="closePdfPrompt">{{ t('pdf_stale_later') }}</button>
+            <button type="button" class="btn btn-primary" @click="runPdfFromPrompt" :disabled="pdfPrompt.busy">
+              {{ pdfPrompt.busy ? t('pdf_generating') : t('pdf_stale_now') }}
+            </button>
+          </div>
         </div>
       </section>
     </div>

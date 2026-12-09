@@ -66,6 +66,7 @@ function makeCtx() {
     sessionToken: 'test-token',
     // Vue exposes every method on `this`; mirror that for the handler under test.
     editPayload: options.methods.editPayload,
+    openPdfPrompt: options.methods.openPdfPrompt,
     editor: {
       open: true,
       type: 'plo',
@@ -111,6 +112,18 @@ assert.strictEqual(received[4], 'FPP', 'faculty is sent');
 assert.strictEqual(ctx.saving, false, 'button leaves the saving state on success');
 assert.strictEqual(ctx.applied, true, 'detail is refreshed on success');
 assert.strictEqual(ctx.closed, true, 'dialog closes on success');
+assert.ok(ctx.pdfPrompt && ctx.pdfPrompt.open, 'a PLO save opens the "Update programme" prompt');
+assert.strictEqual(ctx.pdfStale, true, 'the stale-PDF banner stays on until a new PDF is generated');
+
+// 2a. A PEO save leaves the prompt closed: only PLO changes trigger it.
+{
+  const peoCtx = makeCtx();
+  peoCtx.editor = { open: true, type: 'peo', draft: { code: 'PEO1', statement: 'Lead research in Arabic studies' } };
+  // Payload only reads the draft fields it needs, so a minimal PEO draft is enough.
+  peoCtx.editPayload = function () { return { code: 'PEO1', statement: 'Lead research in Arabic studies' }; };
+  options.methods.saveEdit.call(peoCtx);
+  assert.ok(!peoCtx.pdfPrompt || !peoCtx.pdfPrompt.open, 'a PEO save does not nag about the PDF');
+}
 
 // 2b. "No competency" is sent as a blank SC and shown as NONE when reopening.
 {
