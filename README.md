@@ -254,12 +254,14 @@ clasp version "description of changes"
 clasp deploy -V <version> -i <deployment-id> -d "description"
 ```
 
-`clasp deploy -i` updates the deployment through the API. On 2026-12-09 that left
-the `/exec` URL answering with Drive's "You need permission" page while the
-deployment still showed its web app URL and "Anyone" access. Re-deploying the
-same version from **Manage deployments → Edit → Deploy** restored the URL. After
-any deploy, open the `/exec` URL once and confirm the app loads; if it does not,
-re-deploy from the editor UI and raise a new version.
+Deploy from the account that owns the deployment. On 2026-12-09 and 2026-12-10 a
+deploy run as the shared `pps_tdakademik` account left the `/exec` URL answering
+with Drive's "You need permission" page, even though the deployment still showed
+its web app URL and access setting. Re-deploying the same version from
+**Manage deployments → Edit → Deploy** while signed in as the owning account
+restored the URL; it can take up to a minute before `/exec` stops returning 403.
+After any deploy, open the `/exec` URL once and confirm the app loads; if it does
+not, re-deploy from the owning account in the editor UI.
 
 Local implementation verification does not run `clasp push` or `clasp deploy`.
 
