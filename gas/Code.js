@@ -672,8 +672,7 @@ function requireReviewManager_(session) {
 
 function reviewAdminPayload_(session) {
   var programmes = getProgrammes_();
-  var codeFaculty = {};
-  programmes.forEach(function (programme) { if (!codeFaculty[programme.mqaCode]) codeFaculty[programme.mqaCode] = programme.faculty; });
+  var index = programmeOwnerIndex_(programmes);
 
   var submissions = reviewSubmissions_();
   var periods = reviewPeriods_();
@@ -688,30 +687,11 @@ function reviewAdminPayload_(session) {
     perPeriod[periodId][String(row.MQACode || '')] = true;
   });
 
-  var facultyTotals = {};
-  programmes.forEach(function (programme) {
-    facultyTotals[programme.faculty] = (facultyTotals[programme.faculty] || 0) + 1;
-  });
-  var updatedByFaculty = {};
-  Object.keys(perPeriod[focusId] || {}).forEach(function (code) {
-    var faculty = codeFaculty[code];
-    if (faculty) updatedByFaculty[faculty] = (updatedByFaculty[faculty] || 0) + 1;
-  });
-
-  var faculties = Object.keys(facultyTotals).sort().map(function (faculty) {
-    var total = facultyTotals[faculty];
-    var updated = updatedByFaculty[faculty] || 0;
-    return {
-      faculty: faculty,
-      total: total,
-      updated: updated,
-      missing: Math.max(0, total - updated),
-      percent: total ? Math.round((updated / total) * 100) : 0
-    };
-  });
+  // One row per owning faculty: sharing faculties are not tracked on this table.
+  var faculties = reviewFacultyProgress_(index, perPeriod[focusId] || {});
 
   var unregistered = submissions.filter(function (row) {
-    return !codeFaculty[String(row.MQACode || '')];
+    return !index.facultyByCode[String(row.MQACode || '')];
   }).map(function (row) {
     return {
       mqaCode: String(row.MQACode || ''),
@@ -729,13 +709,14 @@ function reviewAdminPayload_(session) {
     focusPeriodId: focusId,
     periods: periods.map(function (period) {
       var model = reviewPeriodModel_(period);
-      var updated = Object.keys(perPeriod[model.periodId] || {}).filter(function (code) { return codeFaculty[code]; }).length;
-      model.updated = updated;
-      model.total = programmes.length;
+      model.updated = Object.keys(perPeriod[model.periodId] || {}).filter(function (code) {
+        return !!index.facultyByCode[code];
+      }).length;
+      model.total = index.codes.length;
       return model;
     }),
     faculties: faculties,
-    programmesTotal: programmes.length,
+    programmesTotal: index.codes.length,
     unregistered: unregistered
   };
 }
@@ -1073,12 +1054,15 @@ function sendReviewEmails_(kind, dryRun, session, limit) {
     return String(value || '').replace(/[\s\u00A0]+/g, '').toUpperCase();
   };
   var programmes = getProgrammes_();
+  // Owner faculty only: a sharing faculty is never asked to review a code it does
+  // not own, and repeated submissions still count once per code.
+  var index = programmeOwnerIndex_(programmes);
   var codeFaculty = {};
-  programmes.forEach(function (programme) { codeFaculty[programme.mqaCode] = facultyKey_(programme.faculty); });
+  index.codes.forEach(function (code) { codeFaculty[code] = facultyKey_(index.facultyByCode[code]); });
   var totals = {};
-  programmes.forEach(function (programme) {
-    var key = facultyKey_(programme.faculty);
-    totals[key] = (totals[key] || 0) + 1;
+  index.codes.forEach(function (code) {
+    var key = codeFaculty[code];
+    if (key) totals[key] = (totals[key] || 0) + 1;
   });
 
   var submitted = {};
@@ -1291,52 +1275,93 @@ function removeReviewRoleApi(rowIndex, sessionToken) {
   return reviewRolesPayload_();
 }
 
+/**
+ * Review progress is tracked per MQA code and only for the faculty that owns the
+ * code. A code offered by several faculties is one review line for the owner; a
+ * sharing faculty keeps its copy of the record but is never counted separately
+ * (Aman, 2026-12-11: the review is on the MQA code).
+ */
+function programmeOwnerIndex_(programmes) {
+  var facultyByCode = {};
+  var codes = [];
+  (programmes || []).forEach(function (programme) {
+    var code = String((programme && programme.mqaCode) || '').trim();
+    if (!code) return;
+    var faculty = String(programme.ownerFaculty || programme.faculty || '').trim();
+    var isOwner = String(programme.role || '') === PROGRAMME_ROLE_OWNER_;
+    if (!facultyByCode[code]) {
+      facultyByCode[code] = faculty;
+      codes.push(code);
+    } else if (isOwner && faculty) {
+      facultyByCode[code] = faculty;
+    }
+  });
+  return { facultyByCode: facultyByCode, codes: codes };
+}
+
+/**
+ * Owner-faculty progress rows. `updatedCodes` is a set of MQA codes that carry a
+ * status in the cycle, so repeated submissions for one code still count once.
+ */
+function reviewFacultyProgress_(index, updatedCodes) {
+  var totals = {};
+  index.codes.forEach(function (code) {
+    var faculty = index.facultyByCode[code];
+    if (!faculty) return;
+    totals[faculty] = (totals[faculty] || 0) + 1;
+  });
+  var updated = {};
+  Object.keys(updatedCodes || {}).forEach(function (code) {
+    var faculty = index.facultyByCode[code];
+    if (!faculty) return;
+    updated[faculty] = (updated[faculty] || 0) + 1;
+  });
+  return Object.keys(totals).sort().map(function (faculty) {
+    var total = totals[faculty];
+    // Guard against a stale row: the table must never show more than 100%.
+    var done = Math.min(updated[faculty] || 0, total);
+    return {
+      faculty: faculty,
+      total: total,
+      updated: done,
+      missing: Math.max(0, total - done),
+      percent: total ? Math.round((done / total) * 100) : 0
+    };
+  });
+}
+
 /** Compact review summary for the landing dashboard (managers only). */
 function reviewSummaryPayload_() {
   var programmes = getProgrammes_();
-  var codeFaculty = {};
-  programmes.forEach(function (p) { if (!codeFaculty[p.mqaCode]) codeFaculty[p.mqaCode] = p.faculty; });
+  var index = programmeOwnerIndex_(programmes);
   var periods = reviewPeriods_();
   var active = activeReviewPeriod_();
   var focus = active || periods[0] || null;
   var focusId = focus ? String(focus.PeriodId) : '';
 
-  var updated = {};
-  reviewSubmissions_().forEach(function (row) {
-    if (String(row.PeriodId || '') !== focusId) return;
-    var faculty = codeFaculty[String(row.MQACode || '')];
-    if (faculty) updated[faculty] = (updated[faculty] || 0) + 1;
-  });
-
-  var totals = {};
-  programmes.forEach(function (p) { totals[p.faculty] = (totals[p.faculty] || 0) + 1; });
-  var faculties = Object.keys(totals).sort().map(function (faculty) {
-    var total = totals[faculty];
-    var done = updated[faculty] || 0;
-    return { faculty: faculty, total: total, updated: done, missing: Math.max(0, total - done),
-      percent: total ? Math.round((done / total) * 100) : 0 };
-  });
-
-  var doneAll = faculties.reduce(function (n, f) { return n + f.updated; }, 0);
   var perPeriod = {};
   reviewSubmissions_().forEach(function (row) {
-    var pid = String(row.PeriodId || '');
-    perPeriod[pid] = perPeriod[pid] || {};
-    perPeriod[pid][String(row.MQACode || '')] = true;
+    var periodId = String(row.PeriodId || '');
+    perPeriod[periodId] = perPeriod[periodId] || {};
+    perPeriod[periodId][String(row.MQACode || '')] = true;
   });
+
+  var faculties = reviewFacultyProgress_(index, perPeriod[focusId] || {});
+  var doneAll = faculties.reduce(function (n, row) { return n + row.updated; }, 0);
 
   return {
     active: reviewPeriodModel_(active),
     focusLabel: focus ? String(focus.Title || focus.CutoffLabel) : '',
     sessions: periods.map(function (period) {
       var model = reviewPeriodModel_(period);
-      var done = Object.keys(perPeriod[model.periodId] || {}).filter(function (code) { return codeFaculty[code]; }).length;
-      model.updated = done;
-      model.total = programmes.length;
+      model.updated = Object.keys(perPeriod[model.periodId] || {}).filter(function (code) {
+        return !!index.facultyByCode[code];
+      }).length;
+      model.total = index.codes.length;
       return model;
     }),
     faculties: faculties,
-    totalProgrammes: programmes.length,
+    totalProgrammes: index.codes.length,
     updatedTotal: doneAll
   };
 }

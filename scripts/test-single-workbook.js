@@ -184,9 +184,11 @@ assert(
   'doGet must render the access page before any data work'
 );
 
-// A personal Google account must reach our sign-in prompt, not a Google error page.
+// Domain-only deployment (Aman, 2026-12-10). Outside accounts are stopped by
+// Google before doGet runs, so the in-app prompt below only applies if the
+// deployment is ever reopened to any Google account.
 const manifest = JSON.parse(fs.readFileSync('gas/appsscript.json', 'utf8'));
-assert.strictEqual(manifest.webapp.access, 'ANYONE', 'Deployment must accept any Google account so we can prompt');
+assert.strictEqual(manifest.webapp.access, 'DOMAIN', 'Deployment must stay inside the UniSZA domain');
 assert.strictEqual(manifest.webapp.executeAs, 'USER_DEPLOYING');
 assert(/accounts\.google\.com\/AccountChooser\?continue=/.test(source), 'Access page must offer an account chooser');
 const accessPage = fs.readFileSync('gas/AccessDenied.html', 'utf8');
