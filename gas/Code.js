@@ -346,6 +346,7 @@ function renderProgrammeListPage_(session) {
     pdfLog: listPdfLog_(session.user),
     canManageReview: canManageReview_(session.user),
     reviewSummary: canManageReview_(session.user) ? reviewSummaryPayload_() : null,
+    mappingProgress: canManageReview_(session.user) ? mappingProgressPayload_() : null,
     maps: referenceMapsPayload_()
   });
 }
@@ -1947,6 +1948,93 @@ function pdfLogRows_() {
     record.FileId = String(record.FileId || '').trim();
     return record;
   }).filter(function (record) { return record.FileId; });
+}
+
+function mappingProgressPayload_() {
+  var programmes = getProgrammes_();
+  var codeCandidates = Object.create(null);
+  programmeRegisterPayload_(false).rows.forEach(function (row) {
+    var link = String(row.mqa || '').trim().toUpperCase() + '::' +
+      String(row.facultyCode || '').trim().toUpperCase();
+    var code = String(row.kod || '').trim().toUpperCase();
+    if (!row.mqa || !row.facultyCode || !code) return;
+    if (!codeCandidates[link]) codeCandidates[link] = Object.create(null);
+    codeCandidates[link][code] = true;
+  });
+  programmes.forEach(function (programme) {
+    var link = String(programme.mqaCode || '').trim().toUpperCase() + '::' +
+      String(programme.faculty || '').trim().toUpperCase();
+    var codes = Object.keys(codeCandidates[link] || {});
+    programme.mappingCode = codes.length === 1 ? codes[0] :
+      (codes.length === 0 ? programme.progCode : '');
+  });
+  var directory = userDirectoryEntries_();
+  return calculateMappingProgress_(programmes, pdfLogRows_(), directory);
+}
+
+/** PDF generation is the agreed proxy for a mapping update. */
+function calculateMappingProgress_(programmes, logs, directory) {
+  function key(value) { return String(value || '').trim().toUpperCase(); }
+  var cutoff = new Date('2026-11-24T00:00:00+08:00').getTime();
+  var members = Object.create(null);
+  directory.forEach(function (person) {
+    var email = String(person.email || '').trim().toLowerCase();
+    var faculty = key(person.faculty);
+    if (email && faculty) members[email + '::' + faculty] = person.name;
+  });
+  var matches = Object.create(null);
+  var items = Object.create(null);
+  programmes.forEach(function (p, position) {
+    var code = key(p.mappingCode === undefined ? (p.registerCode || p.progCode) : p.mappingCode);
+    var faculty = key(p.faculty);
+    var mqa = key(p.mqaCode);
+    if (!faculty || !mqa) return;
+    // A missing programme code remains outstanding rather than disappearing.
+    var id = (code || ('UNRESOLVED:' + mqa + ':' + position)) + '::' + faculty;
+    var link = mqa + '::' + faculty;
+    if (!items[id]) items[id] = { faculty: faculty, code: code, passed: false, staff: '' };
+    if (!code) return;
+    if (!matches[link]) matches[link] = Object.create(null);
+    matches[link][id] = true;
+  });
+  logs.forEach(function (row) {
+    if (String(row.Source || '').trim().toLowerCase() !== 'generate') return;
+    var date = row.GeneratedAt instanceof Date ? row.GeneratedAt : new Date(row.GeneratedAt);
+    if (isNaN(date.getTime()) || date.getTime() < cutoff) return;
+    var faculty = key(row.Faculty);
+    var email = String(row.GeneratedByEmail || '').trim().toLowerCase();
+    var staff = members[email + '::' + faculty];
+    var ids = Object.keys(matches[key(row.MQACode) + '::' + faculty] || {});
+    if (!staff || ids.length !== 1) return;
+    var item = items[ids[0]];
+    if (!item.passed || date.getTime() > item.time) {
+      item.passed = true;
+      item.staff = staff;
+      item.time = date.getTime();
+    }
+  });
+  var groups = Object.create(null);
+  Object.keys(items).forEach(function (id) {
+    var item = items[id];
+    var group = groups[item.faculty] || (groups[item.faculty] = {
+      faculty: item.faculty, total: 0, updated: 0, staff: []
+    });
+    group.total++;
+    if (item.passed) {
+      group.updated++;
+      if (group.staff.indexOf(item.staff) === -1) group.staff.push(item.staff);
+    }
+  });
+  var faculties = Object.keys(groups).sort().map(function (faculty) {
+    var group = groups[faculty];
+    group.missing = group.total - group.updated;
+    group.percent = group.total ? Math.round(group.updated * 100 / group.total) : 0;
+    group.staff.sort();
+    return group;
+  });
+  var total = faculties.reduce(function (sum, row) { return sum + row.total; }, 0);
+  var updated = faculties.reduce(function (sum, row) { return sum + row.updated; }, 0);
+  return { total: total, updated: updated, faculties: faculties };
 }
 
 function recordPdfInLog_(file, programme, session, source) {

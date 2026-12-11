@@ -107,6 +107,36 @@
           </div>
         </section>
 
+        <section v-if="mappingProgress" class="dash" style="margin-top:14px">
+          <div class="dash-head">
+            <div>
+              <p class="eyebrow">MQF 2.0 (2024)</p>
+              <h2 class="dash-title">{{ t('mapping_tracking_title') }}</h2>
+              <p class="text-sm text-muted">{{ t('mapping_tracking_rule') }}</p>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" @click="mappingProgressOpen = true">{{ t('dash_more') }} →</button>
+          </div>
+          <div class="dash-cards">
+            <div class="dash-card"><span class="dash-label">{{ t('dash_programmes') }}</span><span class="dash-value">{{ mappingProgress.total }}</span></div>
+            <div class="dash-card"><span class="dash-label">{{ t('dash_updated') }}</span><span class="dash-value">{{ mappingProgress.updated }}</span></div>
+            <div class="dash-card"><span class="dash-label">{{ t('dash_outstanding') }}</span><span class="dash-value dash-warn">{{ mappingProgress.total - mappingProgress.updated }}</span></div>
+            <div class="dash-card"><span class="dash-label">{{ t('dash_progress') }}</span><span class="dash-value">{{ mappingProgress.total ? Math.round(mappingProgress.updated * 100 / mappingProgress.total) : 0 }}%</span></div>
+          </div>
+        </section>
+        <div v-if="mappingProgressOpen && mappingProgress" class="modal-backdrop" @click.self="mappingProgressOpen = false">
+          <section class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="mapping-progress-title">
+            <header class="modal-header">
+              <div><h2 id="mapping-progress-title" class="modal-title">{{ t('mapping_tracking_title') }}</h2><p class="modal-subtitle">{{ t('mapping_tracking_rule') }}</p></div>
+              <button type="button" class="modal-close" @click="mappingProgressOpen = false" aria-label="Close">×</button>
+            </header>
+            <div class="modal-body"><div class="table-wrap"><table class="detail-table">
+              <thead><tr><th>{{ t('col_faculty') }}</th><th>{{ t('col_programmes') }}</th><th>{{ t('col_updated') }}</th><th>{{ t('col_missing') }}</th><th>{{ t('col_percent') }}</th><th>{{ t('mapping_tracking_staff') }}</th></tr></thead>
+              <tbody><tr v-for="row in mappingProgress.faculties" :key="row.faculty">
+                <td>{{ row.faculty }}</td><td>{{ row.total }}</td><td>{{ row.updated }}</td><td>{{ row.missing }}</td><td>{{ row.percent }}%</td><td>{{ row.staff.join(', ') }}</td>
+              </tr></tbody>
+            </table></div></div>
+          </section>
+        </div>
         <div v-if="mapDetail" class="modal-backdrop" @click.self="mapDetail = null">
           <section class="modal modal-wide" role="dialog" aria-modal="true">
             <header class="modal-header">
