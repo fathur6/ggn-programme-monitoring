@@ -117,6 +117,23 @@
             })
             .sendReviewEmailsApi(kind, dryRun, this.sessionToken);
         },
+        sendEmailsAll: function () {
+          var self = this;
+          if (this.busy) return;
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              self.notice = 'E-mel peringatan dihantar kepada semua penerima: ' + (result ? result.sent : 0) + '.';
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'E-mel tidak dapat dihantar.';
+            })
+            .sendReviewEmailsAllApi(this.sessionToken);
+        },
         editDirectory: function (person) {
           this.dirForm = {
             rowIndex: person.rowIndex,

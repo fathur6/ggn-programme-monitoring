@@ -983,8 +983,27 @@ function ensureReviewPeriodColumns_() {
   return sheet;
 }
 
+/**
+ * Outbound links must open the published app, never the editor /dev URL.
+ * `ScriptApp.getService().getUrl()` returns the deployment in use, so a reminder
+ * sent while testing produced a /dev link that staff could not open. The
+ * official URL is fixed per deployment; update the constant if it ever changes.
+ */
+var OFFICIAL_WEBAPP_URL_ = 'https://script.google.com/a/unisza.edu.my/macros/s/AKfycbxHyytzCoaXRdWQzmmDk9pv9wUJ5UIygPtLxG-Wtcj_dPgz4_sjZAwrmaO9dmqJvjq8/exec';
+
+function publicAppUrl_() {
+  var configured = String(OFFICIAL_WEBAPP_URL_ || '').trim();
+  if (configured) return configured;
+  var url = '';
+  try { url = String(ScriptApp.getService().getUrl() || ''); } catch (e) { url = ''; }
+  if (!url) return '';
+  // Belt and braces: never leak a /dev link even without the constant.
+  return url.replace(/\/dev(\?|$)/, '/exec$1');
+}
+
 function reviewLinks_() {
-  return deploymentUrl_() + '?page=programmes';
+  var base = publicAppUrl_() || deploymentUrl_();
+  return base + '?page=programmes';
 }
 
 /**
@@ -1047,7 +1066,7 @@ var REVIEW_EMAIL_COPY_ = {
   }
 };
 
-function sendReviewEmails_(kind, dryRun, session, limit) {
+function sendReviewEmails_(kind, dryRun, session, limit, includeComplete) {
   var period = activeReviewPeriod_();
   if (!period) throw new Error('Tiada sesi semakan yang dibuka.');
   // Faculty labels come from two sheets; normalise so invisible whitespace or
@@ -1086,9 +1105,9 @@ function sendReviewEmails_(kind, dryRun, session, limit) {
     if (limit && sent >= limit) return;
     var faculty = contact.faculty;
     var total = totals[facultyKey_(faculty)] || 0;
-    if (!total) { skipped++; return; }
+    if (!total && !includeComplete) { skipped++; return; }
     var done = Object.keys(submitted[facultyKey_(faculty)] || {}).length;
-    if (kind === 'reminder' && done >= total) { skipped++; return; }
+    if (kind === 'reminder' && !includeComplete && done >= total) { skipped++; return; }
     if (seen[contact.email]) return;
     seen[contact.email] = true;
 
@@ -1136,6 +1155,12 @@ function sendReviewEmails_(kind, dryRun, session, limit) {
 function sendReviewEmailsApi(kind, dryRun, sessionToken) {
   var session = requireReviewManager_(requireLogin_(sessionToken));
   return sendReviewEmails_(String(kind || 'open'), !!dryRun, session);
+}
+
+/** Reminder to every directory contact, including complete faculties and TDA. */
+function sendReviewEmailsAllApi(sessionToken) {
+  var session = requireReviewManager_(requireLogin_(sessionToken));
+  return sendReviewEmails_('reminder', false, session, null, true);
 }
 
 /**
