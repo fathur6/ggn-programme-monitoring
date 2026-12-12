@@ -162,8 +162,8 @@
             </div>
             <div class="dash-card">
               <span class="dash-label">SDG</span>
-              <span class="dash-value">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgEligible }}</span></span>
-              <span class="dash-note">eligible PLO</span>
+              <span class="dash-value">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgLimit }}</span></span>
+              <span class="dash-note">PLO mapped (max {{ mappingSummary.sdgLimit }})</span>
             </div>
             <div class="dash-card">
               <span class="dash-label">Teras FlexS</span>
@@ -178,7 +178,7 @@
             <span :class="{ 'gate-on': mappingSummary.baseOk }">Base fields {{ mappingSummary.ploBase }}/{{ mappingSummary.ploCount }}</span>
             <span :class="{ 'gate-on': mappingSummary.scOk }">SC domains {{ mappingSummary.scDomains }}/3</span>
             <span :class="{ 'gate-on': mappingSummary.tfOk }">Teras FlexS {{ mappingSummary.tfMapped }}</span>
-            <span :class="{ 'gate-on': mappingSummary.sdgOk }">SDG {{ mappingSummary.sdgMapped }}/{{ mappingSummary.sdgEligible }}</span>
+            <span :class="{ 'gate-on': mappingSummary.sdgOk }">SDG {{ mappingSummary.sdgMapped }}/{{ mappingSummary.sdgLimit }}</span>
             <span class="gate-total">{{ mappingSummary.gates }}/4 requirements</span>
           </div>
         </section>
@@ -261,7 +261,7 @@
                   <td>{{ plo.parentPEO || '—' }}</td>
                   <td>{{ plo.mqfDomain || '—' }}</td>
                   <td>{{ plo.taxonomy || '—' }}</td>
-                  <td>{{ isSDGEligiblePLO(plo.code) ? (plo.sdg || '—') : '' }}</td>
+                  <td>{{ plo.sdg || '—' }}</td>
                   <td>{{ firstSc(plo.sc) || '—' }}</td>
                   <td>{{ plo.tf || '—' }}</td>
                   <td class="action-cell">
@@ -473,18 +473,19 @@
                 <option v-for="domain in mqfDomains" :key="domain.code" :value="domain.code">{{ domain.label }}</option>
               </select>
             </div>
-            <div v-if="isSDGEligiblePLO(editor.draft.code)" class="form-field">
+            <div class="form-field">
               <label for="sdg">Sustainable Development Goal (SDG)</label>
-              <select id="sdg" v-model="editor.draft.sdg" required>
-                <option value="" disabled>Select SDG</option>
+              <select id="sdg" v-model="editor.draft.sdg" :disabled="!canMapSdg(editor.draft.code)">
+                <option value="">No SDG mapped on this PLO</option>
                 <option v-for="sdg in sdgs" :key="sdg.code" :value="sdg.code">{{ sdg.code }} - {{ sdg.label }}</option>
               </select>
-            </div>
-            <div v-else-if="editor.draft.sdg" class="form-field">
-              <label>SDG kept from the previous mapping</label>
-              <p class="form-help">
-                {{ editor.draft.sdg }} stays on this PLO. New SDG mappings are limited to
-                {{ (detail.sdgEligiblePlos || []).join(', ') }} for this faculty.
+              <p class="form-help" v-if="canMapSdg(editor.draft.code)">
+                Any PLO may carry an SDG. A programme maps at most {{ sdgLimit() }} PLOs;
+                {{ sdgMappedCodes().length }} of {{ sdgLimit() }} are used now.
+              </p>
+              <p class="form-help" v-else>
+                This programme already maps an SDG on {{ sdgMappedCodes().join(', ') }}.
+                Remove the SDG from one of those PLOs before mapping {{ editor.draft.code }}.
               </p>
             </div>
             <div class="form-field">

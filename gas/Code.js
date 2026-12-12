@@ -29,12 +29,9 @@ var PROGRAMME_TAB_SECTIONS = {
 var MQF_DOMAIN_CODES_ = ['MQF 1', 'MQF 2', 'MQF 3a', 'MQF 3b', 'MQF 3c', 'MQF 3d', 'MQF 3e', 'MQF 3f', 'MQF 4a', 'MQF 4b', 'MQF 5'];
 var TAXONOMY_CODES_ = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'A1', 'A2', 'A3', 'A4', 'A5', 'P1', 'P2', 'P3', 'P4', 'P5'];
 var SDG_CODES_ = ['SDG1', 'SDG2', 'SDG3', 'SDG4', 'SDG5', 'SDG6', 'SDG7', 'SDG8', 'SDG9', 'SDG10', 'SDG11', 'SDG12', 'SDG13', 'SDG14', 'SDG15', 'SDG16', 'SDG17'];
-// SDG mapping is limited to PLO1, PLO8 and PLO11 everywhere, except FBK
-// (Faculty of Languages and Communication), which maps PLO1, PLO7 and PLO9.
-var SDG_ELIGIBLE_PLO_CODES_ = ['PLO1', 'PLO8', 'PLO11'];
-var SDG_ELIGIBLE_PLO_CODES_BY_FACULTY_ = {
-  FBK: ['PLO1', 'PLO7', 'PLO9']
-};
+// Any PLO may carry an SDG. A programme (each faculty copy) maps at most three
+// PLOs at a time; existing mappings are never removed automatically (DAF-94).
+var SDG_MAPPED_PLO_LIMIT_ = 3;
 var SC_CODES_ = ['SC1', 'SC2', 'SC3', 'SC4', 'SC5', 'SC6', 'SC7', 'SC8'];
 var SC_DOMAIN_OF_ = { SC1: 'thinking', SC2: 'thinking', SC3: 'thinking',
   SC4: 'practicing', SC5: 'practicing', SC6: 'practicing', SC7: 'being', SC8: 'being' };
@@ -420,7 +417,8 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
       differsFromOwner: detail.differsFromOwner,
       peos: detail.peos,
       plos: detail.plos,
-      sdgEligiblePlos: detail.sdgEligiblePlos
+      sdgLimit: detail.sdgLimit,
+      sdgMappedPlos: detail.sdgMappedPlos
     }
   });
 }
@@ -2806,7 +2804,8 @@ function getProgrammeDetailFor_(programme) {
     mqaCode: programme.mqaCode,
     peos: own.peos,
     plos: own.plos,
-    sdgEligiblePlos: sdgEligiblePLOCodes_(programme.mqaCode, programme.faculty),
+    sdgLimit: SDG_MAPPED_PLO_LIMIT_,
+    sdgMappedPlos: sdgMappedPLOCodes_(own.plos),
     isSharedCode: !!programme.isSharedCode,
     role: programme.role,
     ownerFaculty: programme.ownerFaculty || programme.faculty,
@@ -2872,13 +2871,22 @@ function saveProgrammeRecordApi(mqaCode, recordType, payload, sessionToken, facu
   if (peoCodes.indexOf(parentPEO) === -1) throw new Error('Select a valid parent PEO');
   if (MQF_DOMAIN_CODES_.indexOf(mqfDomain) === -1) throw new Error('Select a valid MQF domain');
   if (TAXONOMY_CODES_.indexOf(taxonomy) === -1) throw new Error('Select a valid taxonomy level');
-  var eligibleSdg = isSDGEligiblePLO_(itemCode, code, programme.faculty);
-  var storedSdg = normalizeReferenceCode_(String((data[match.row - 1] || [])[5] || ''));
-  if (eligibleSdg && SDG_CODES_.indexOf(sdg) === -1) {
-    throw new Error('Select a valid SDG');
-  }
-  if (!eligibleSdg && sdg && sdg !== storedSdg) {
-    throw new Error('SDG mapping is only available for ' + sdgEligiblePLOCodes_(code, programme.faculty).join(', '));
+  // Any PLO may carry an SDG, but a programme maps at most three PLOs at once.
+  // Existing mappings are never removed here: the user clears one first.
+  if (sdg && SDG_CODES_.indexOf(sdg) === -1) throw new Error('Select a valid SDG');
+  // Re-saving the stored value is always allowed, even if the programme already
+  // holds more than the cap from earlier data.
+  var storedForThis = normalizeReferenceCode_(String((data[match.row - 1] || [])[5] || ''));
+  if (sdg && sdg !== storedForThis) {
+    var mapped = programmePLOSdgMap_(data);
+    var thisCode = normalizePLOCode_(itemCode);
+    var others = Object.keys(mapped).filter(function (ploCode) {
+      return ploCode !== thisCode && mapped[ploCode];
+    });
+    if (others.length >= SDG_MAPPED_PLO_LIMIT_) {
+      throw new Error('SDG is already mapped on ' + others.join(', ') + '. A programme can map at most ' +
+        SDG_MAPPED_PLO_LIMIT_ + ' PLOs, so remove the SDG from one of them before mapping ' + thisCode + '.');
+    }
   }
   // One sustainability competency per PLO; the three domains are checked across
   // the programme, not on a single outcome. "NONE" (or a blank value) means this
@@ -2953,21 +2961,27 @@ function normalizeReferenceCode_(value) {
   return String(value || '').trim().replace(/\s+/g, '').toUpperCase();
 }
 
-function isSDGEligiblePLO_(ploCode, programmeCode, faculty) {
-  return sdgEligiblePLOCodes_(programmeCode, faculty).indexOf(normalizePLOCode_(ploCode)) > -1;
+/** PLO codes that already carry an SDG on this programme copy. */
+function sdgMappedPLOCodes_(plos) {
+  return (plos || []).filter(function (plo) {
+    return !!normalizeReferenceCode_(plo && plo.sdg);
+  }).map(function (plo) {
+    return normalizePLOCode_(plo.code);
+  }).filter(Boolean);
 }
 
-function sdgEligiblePLOCodes_(programmeCode, faculty) {
-  var code = normalizeReferenceCode_(programmeCode);
-  var facultyValue = String(faculty || programmeFacultyFor_(code) || '').trim().toUpperCase();
-  var facultyKeys = Object.keys(SDG_ELIGIBLE_PLO_CODES_BY_FACULTY_);
-  for (var i = 0; i < facultyKeys.length; i++) {
-    var key = facultyKeys[i];
-    if (facultyValue && new RegExp('(^|[^A-Z0-9])' + key + '([^A-Z0-9]|$)').test(facultyValue)) {
-      return SDG_ELIGIBLE_PLO_CODES_BY_FACULTY_[key];
-    }
+/** PLO code to SDG map straight from the programme tab rows. */
+function programmePLOSdgMap_(data) {
+  var map = {};
+  var section = '';
+  for (var i = 0; i < data.length; i++) {
+    var marker = String(data[i][0] || '').trim().toUpperCase();
+    if (marker === 'PEO') { section = 'peo'; continue; }
+    if (marker === 'PLO') { section = 'plo'; continue; }
+    if (section !== 'plo' || !marker) continue;
+    map[marker] = normalizeReferenceCode_(data[i][5]);
   }
-  return SDG_ELIGIBLE_PLO_CODES_;
+  return map;
 }
 
 var PROGRAMME_FACULTY_CACHE_ = null;
@@ -3620,7 +3634,7 @@ function buildPdfBlobSheets_(programme, detail, code, meta) {
     values[ploHeadingRow] = ['PLO — Programme Learning Outcomes'];
     values[ploHeaderRow] = ['Code', 'PLO statement', 'Parent PEO', 'MQF domain', 'Taxonomy', 'SDG', 'SC', 'TF'];
     for (var q = 0; q < ploCount; q++) {
-      var sdg = isSDGEligiblePLO_(plos[q].code, code, faculty) ? plos[q].sdg || '' : '';
+      var sdg = plos[q].sdg || '';
       var sc = isSCEligiblePLO_(plos[q].code, code) ? plos[q].sc || '' : '';
       values[ploDataStart + q] = [plos[q].code, plos[q].statement || '', plos[q].parentPEO || '', plos[q].mqfDomain || '', plos[q].taxonomy || '', sdg, sc, plos[q].tf || ''];
     }

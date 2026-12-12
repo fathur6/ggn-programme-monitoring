@@ -252,7 +252,7 @@
           var baseComplete = 0;
           var scMapped = 0;
           var tfMapped = 0;
-          var sdgEligible = 0;
+          var sdgLimit = Number((this.detail && this.detail.sdgLimit) || 3);
           var sdgMapped = 0;
           var scoreTotal = 0;
           var scorePossible = 0;
@@ -266,11 +266,8 @@
             if (codes.length) scMapped++;
             if (plo.tf) tfMapped++;
 
-            var eligible = self.isSDGEligiblePLO(plo.code);
-            if (eligible) {
-              sdgEligible++;
-              if (plo.sdg) sdgMapped++;
-            }
+            // Any PLO may carry an SDG; the programme-level cap is checked below.
+            if (String(plo.sdg || '').trim()) sdgMapped++;
 
             // Base integrity: every PLO must carry its own statement, parent PEO,
             // MQF domain and taxonomy. SC, TF and SDG are programme-level checks.
@@ -282,10 +279,6 @@
             base.forEach(function (value) { scoreTotal += value ? 1 : 0; scorePossible += 1; });
             if (base.every(function (value) { return value; })) baseComplete++;
 
-            if (eligible) {
-              scoreTotal += plo.sdg ? 1 : 0;
-              scorePossible += 1;
-            }
           });
 
           var domains = [
@@ -302,7 +295,8 @@
           var baseOk = plos.length > 0 && baseComplete === plos.length;
           var scOk = scDomains === 3;
           var tfOk = tfMapped > 0;
-          var sdgOk = sdgMapped === sdgEligible;
+          // Three PLOs carry an SDG in a complete programme; the cap is enforced on save.
+          var sdgOk = sdgMapped === sdgLimit;
           var gates = [baseOk, scOk, tfOk, sdgOk].filter(function (ok) { return ok; }).length;
 
           return {
@@ -313,7 +307,7 @@
             scDomains: scDomains,
             scDomainList: domains,
             tfMapped: tfMapped,
-            sdgEligible: sdgEligible,
+            sdgLimit: sdgLimit,
             sdgMapped: sdgMapped,
             baseOk: baseOk,
             tfOk: tfOk,
@@ -378,10 +372,21 @@
         clearTF: function () {
           this.editor.draft.tf = '';
         },
-        isSDGEligiblePLO: function (ploCode) {
-          // The server sends the eligible list for this programme's faculty.
-          var eligible = (this.detail && this.detail.sdgEligiblePlos) || ['PLO1', 'PLO8', 'PLO11'];
-          return eligible.indexOf(String(ploCode || '').replace(/\s+/g, '').toUpperCase().replace(/^PLO0+(\d+)$/, 'PLO$1')) > -1;
+        sdgLimit: function () {
+          return Number((this.detail && this.detail.sdgLimit) || 3);
+        },
+        sdgMappedCodes: function () {
+          return (this.detail.plos || []).filter(function (plo) {
+            return String(plo.sdg || '').trim();
+          }).map(function (plo) {
+            return String(plo.code || '').trim().toUpperCase();
+          }).filter(Boolean);
+        },
+        canMapSdg: function (ploCode) {
+          // A PLO that already carries an SDG can always change or clear it.
+          var code = String(ploCode || '').trim().toUpperCase();
+          if (this.sdgMappedCodes().indexOf(code) > -1) return true;
+          return this.sdgMappedCodes().length < this.sdgLimit();
         },
         isSCEligiblePLO: function () {
           // Sustainability competencies are chosen freely by each faculty.
@@ -430,7 +435,8 @@
         applyDetail: function (result) {
           this.$set(this.detail, 'peos', result.peos || []);
           this.$set(this.detail, 'plos', result.plos || []);
-          if (result.sdgEligiblePlos) this.$set(this.detail, 'sdgEligiblePlos', result.sdgEligiblePlos);
+          if (result.sdgLimit) this.$set(this.detail, 'sdgLimit', result.sdgLimit);
+          if (result.sdgMappedPlos) this.$set(this.detail, 'sdgMappedPlos', result.sdgMappedPlos);
           if (result.hasOwnCopy !== undefined) this.$set(this.detail, 'hasOwnCopy', result.hasOwnCopy);
           if (result.differsFromOwner !== undefined) this.$set(this.detail, 'differsFromOwner', result.differsFromOwner);
         },

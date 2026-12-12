@@ -10,11 +10,13 @@ const client = ['Index.html', 'AppJs.html', 'PageProgrammes.html', 'PageProgramm
   .map((file) => fs.readFileSync(path.join(root, 'gas', file), 'utf8'))
   .join('\n');
 
-assert.match(server, /SDG_ELIGIBLE_PLO_CODES_ = \['PLO1', 'PLO8', 'PLO11'\]/);
-assert.match(server, /FBK: \['PLO1', 'PLO7', 'PLO9'\]/);
+// DAF-94 replaced the fixed eligible-PLO list: any PLO may carry an SDG, capped
+// at three mapped PLOs per programme copy. The historical migration stays.
+assert.match(server, /SDG_MAPPED_PLO_LIMIT_ = 3/);
 assert.doesNotMatch(server, /SDG_ELIGIBLE_PLO_CODES_BY_PROGRAMME_/);
-assert.match(client, /this\.detail\.sdgEligiblePlos/);
-assert.match(client, /\['PLO1', 'PLO8', 'PLO11'\]/);
+assert.doesNotMatch(server, /SDG_ELIGIBLE_PLO_CODES_/);
+assert.match(client, /sdgLimit\(\)/);
+assert.doesNotMatch(client, /sdgEligiblePlos/);
 assert.match(server, /function migrateApprovedSdgPlo8ToPlo9\(\)/);
 
 const migration = server.slice(server.indexOf('function migrateApprovedSdgPlo8ToPlo9()'));

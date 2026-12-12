@@ -344,7 +344,7 @@ function buildProgrammePdfBlob_(programme, detail, code, meta) {
           parentPEO: plo.parentPEO || '',
           mqfDomain: plo.mqfDomain || '',
           taxonomy: plo.taxonomy || '',
-          sdg: isSDGEligiblePLO_(plo.code, code, programme && programme.faculty) ? plo.sdg || '' : '',
+          sdg: plo.sdg || '',
           sc: plo.sc || '',
           tf: plo.tf || ''
         };
