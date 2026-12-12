@@ -29,9 +29,11 @@ var PROGRAMME_TAB_SECTIONS = {
 var MQF_DOMAIN_CODES_ = ['MQF 1', 'MQF 2', 'MQF 3a', 'MQF 3b', 'MQF 3c', 'MQF 3d', 'MQF 3e', 'MQF 3f', 'MQF 4a', 'MQF 4b', 'MQF 5'];
 var TAXONOMY_CODES_ = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'A1', 'A2', 'A3', 'A4', 'A5', 'P1', 'P2', 'P3', 'P4', 'P5'];
 var SDG_CODES_ = ['SDG1', 'SDG2', 'SDG3', 'SDG4', 'SDG5', 'SDG6', 'SDG7', 'SDG8', 'SDG9', 'SDG10', 'SDG11', 'SDG12', 'SDG13', 'SDG14', 'SDG15', 'SDG16', 'SDG17'];
-// Any PLO may carry an SDG. A programme (each faculty copy) maps at most three
-// PLOs at a time; existing mappings are never removed automatically (DAF-94).
-var SDG_MAPPED_PLO_LIMIT_ = 3;
+// Any PLO may carry an SDG. A programme (each faculty copy) must map at least
+// three and at most four PLOs; existing mappings are never removed automatically
+// (DAF-94, limit revised 2026-12-12).
+var SDG_MAPPED_PLO_MIN_ = 3;
+var SDG_MAPPED_PLO_MAX_ = 4;
 var SC_CODES_ = ['SC1', 'SC2', 'SC3', 'SC4', 'SC5', 'SC6', 'SC7', 'SC8'];
 var SC_DOMAIN_OF_ = { SC1: 'thinking', SC2: 'thinking', SC3: 'thinking',
   SC4: 'practicing', SC5: 'practicing', SC6: 'practicing', SC7: 'being', SC8: 'being' };
@@ -417,7 +419,8 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
       differsFromOwner: detail.differsFromOwner,
       peos: detail.peos,
       plos: detail.plos,
-      sdgLimit: detail.sdgLimit,
+      sdgMin: detail.sdgMin,
+      sdgMax: detail.sdgMax,
       sdgMappedPlos: detail.sdgMappedPlos
     }
   });
@@ -2804,7 +2807,8 @@ function getProgrammeDetailFor_(programme) {
     mqaCode: programme.mqaCode,
     peos: own.peos,
     plos: own.plos,
-    sdgLimit: SDG_MAPPED_PLO_LIMIT_,
+    sdgMin: SDG_MAPPED_PLO_MIN_,
+    sdgMax: SDG_MAPPED_PLO_MAX_,
     sdgMappedPlos: sdgMappedPLOCodes_(own.plos),
     isSharedCode: !!programme.isSharedCode,
     role: programme.role,
@@ -2883,9 +2887,9 @@ function saveProgrammeRecordApi(mqaCode, recordType, payload, sessionToken, facu
     var others = Object.keys(mapped).filter(function (ploCode) {
       return ploCode !== thisCode && mapped[ploCode];
     });
-    if (others.length >= SDG_MAPPED_PLO_LIMIT_) {
-      throw new Error('SDG is already mapped on ' + others.join(', ') + '. A programme can map at most ' +
-        SDG_MAPPED_PLO_LIMIT_ + ' PLOs, so remove the SDG from one of them before mapping ' + thisCode + '.');
+    if (others.length >= SDG_MAPPED_PLO_MAX_) {
+      throw new Error('SDG is already mapped on ' + others.join(', ') + '. A programme maps at most ' +
+        SDG_MAPPED_PLO_MAX_ + ' PLOs, so remove the SDG from one of them before mapping ' + thisCode + '.');
     }
   }
   // One sustainability competency per PLO; the three domains are checked across

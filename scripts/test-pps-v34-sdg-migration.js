@@ -12,10 +12,10 @@ const client = ['Index.html', 'AppJs.html', 'PageProgrammes.html', 'PageProgramm
 
 // DAF-94 replaced the fixed eligible-PLO list: any PLO may carry an SDG, capped
 // at three mapped PLOs per programme copy. The historical migration stays.
-assert.match(server, /SDG_MAPPED_PLO_LIMIT_ = 3/);
+assert.match(server, /SDG_MAPPED_PLO_MAX_ = 4/);
 assert.doesNotMatch(server, /SDG_ELIGIBLE_PLO_CODES_BY_PROGRAMME_/);
 assert.doesNotMatch(server, /SDG_ELIGIBLE_PLO_CODES_/);
-assert.match(client, /sdgLimit\(\)/);
+assert.match(client, /sdgMax\(\)/);
 assert.doesNotMatch(client, /sdgEligiblePlos/);
 assert.match(server, /function migrateApprovedSdgPlo8ToPlo9\(\)/);
 

@@ -252,7 +252,8 @@
           var baseComplete = 0;
           var scMapped = 0;
           var tfMapped = 0;
-          var sdgLimit = Number((this.detail && this.detail.sdgLimit) || 3);
+          var sdgMin = Number((this.detail && this.detail.sdgMin) || 3);
+          var sdgMax = Number((this.detail && this.detail.sdgMax) || 4);
           var sdgMapped = 0;
           var scoreTotal = 0;
           var scorePossible = 0;
@@ -295,8 +296,8 @@
           var baseOk = plos.length > 0 && baseComplete === plos.length;
           var scOk = scDomains === 3;
           var tfOk = tfMapped > 0;
-          // Three PLOs carry an SDG in a complete programme; the cap is enforced on save.
-          var sdgOk = sdgMapped === sdgLimit;
+          // A complete programme maps three or four PLOs; the cap is enforced on save.
+          var sdgOk = sdgMapped >= sdgMin && sdgMapped <= sdgMax;
           var gates = [baseOk, scOk, tfOk, sdgOk].filter(function (ok) { return ok; }).length;
 
           return {
@@ -307,7 +308,8 @@
             scDomains: scDomains,
             scDomainList: domains,
             tfMapped: tfMapped,
-            sdgLimit: sdgLimit,
+            sdgMin: sdgMin,
+            sdgMax: sdgMax,
             sdgMapped: sdgMapped,
             baseOk: baseOk,
             tfOk: tfOk,
@@ -372,8 +374,11 @@
         clearTF: function () {
           this.editor.draft.tf = '';
         },
-        sdgLimit: function () {
-          return Number((this.detail && this.detail.sdgLimit) || 3);
+        sdgMin: function () {
+          return Number((this.detail && this.detail.sdgMin) || 3);
+        },
+        sdgMax: function () {
+          return Number((this.detail && this.detail.sdgMax) || 4);
         },
         sdgMappedCodes: function () {
           return (this.detail.plos || []).filter(function (plo) {
@@ -386,7 +391,7 @@
           // A PLO that already carries an SDG can always change or clear it.
           var code = String(ploCode || '').trim().toUpperCase();
           if (this.sdgMappedCodes().indexOf(code) > -1) return true;
-          return this.sdgMappedCodes().length < this.sdgLimit();
+          return this.sdgMappedCodes().length < this.sdgMax();
         },
         isSCEligiblePLO: function () {
           // Sustainability competencies are chosen freely by each faculty.
@@ -435,7 +440,8 @@
         applyDetail: function (result) {
           this.$set(this.detail, 'peos', result.peos || []);
           this.$set(this.detail, 'plos', result.plos || []);
-          if (result.sdgLimit) this.$set(this.detail, 'sdgLimit', result.sdgLimit);
+          if (result.sdgMin) this.$set(this.detail, 'sdgMin', result.sdgMin);
+          if (result.sdgMax) this.$set(this.detail, 'sdgMax', result.sdgMax);
           if (result.sdgMappedPlos) this.$set(this.detail, 'sdgMappedPlos', result.sdgMappedPlos);
           if (result.hasOwnCopy !== undefined) this.$set(this.detail, 'hasOwnCopy', result.hasOwnCopy);
           if (result.differsFromOwner !== undefined) this.$set(this.detail, 'differsFromOwner', result.differsFromOwner);

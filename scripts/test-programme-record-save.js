@@ -168,7 +168,7 @@ const PLO_FIELDS = { code: 'PLO2', parentPEO: 'PEO2', mqfDomain: 'MQF3A', taxono
   assert.strictEqual(write.values[0][4], 'SDG4', 'SDG is stored on a PLO outside the old list');
 }
 
-// 9. A programme maps at most three PLOs; the fourth is refused with guidance.
+// 9. A fourth PLO is accepted; a fifth is refused with guidance.
 {
   const rows = [
     ['PEO'],
@@ -177,15 +177,24 @@ const PLO_FIELDS = { code: 'PLO2', parentPEO: 'PEO2', mqfDomain: 'MQF3A', taxono
     ['PLO1', 'Analyse contracts', 'MQF2', 'PEO1', 'C4', 'SDG4', 'SC3', 'TF2'],
     ['PLO2', 'Display skills', 'MQF3A', 'PEO1', 'C3', 'SDG8', '', ''],
     ['PLO3', 'Communicate findings', 'MQF3C', 'PEO1', 'A5', 'SDG16', '', ''],
-    ['PLO4', 'Apply digital tools', 'MQF3D', 'PEO1', 'A5', '', '', '']
+    ['PLO4', 'Apply digital tools', 'MQF3D', 'PEO1', 'A5', '', '', ''],
+    ['PLO5', 'Lead a research team', 'MQF3F', 'PEO1', 'A5', '', '', '']
   ];
   const app = makeApp();
   const harness = stub(app, rows);
+  app.saveProgrammeRecordApi('MQA/FA4672', 'plo',
+    Object.assign({}, PLO_FIELDS, { code: 'PLO4', parentPEO: 'PEO1', statement: 'Apply digital tools', sc: '', sdg: 'SDG9' }), 'tok', 'FPP');
+  assert.ok(recordWrite(harness, 7), 'the fourth mapping is stored');
+
+  const capRows = rows.map(function (row) { return row.slice(); });
+  capRows[6][5] = 'SDG9';
+  const capApp = makeApp();
+  const capHarness = stub(capApp, capRows);
   assert.throws(function () {
-    app.saveProgrammeRecordApi('MQA/FA4672', 'plo',
-      Object.assign({}, PLO_FIELDS, { code: 'PLO4', parentPEO: 'PEO1', statement: 'Apply digital tools', sc: '', sdg: 'SDG9' }), 'tok', 'FPP');
-  }, /already mapped on PLO1, PLO2, PLO3[\s\S]*at most 3 PLOs[\s\S]*remove the SDG/);
-  assert.strictEqual(harness.writes.length, 0, 'nothing is written when the SDG cap is reached');
+    capApp.saveProgrammeRecordApi('MQA/FA4672', 'plo',
+      Object.assign({}, PLO_FIELDS, { code: 'PLO5', parentPEO: 'PEO1', statement: 'Lead a research team', sc: '', sdg: 'SDG3' }), 'tok', 'FPP');
+  }, /already mapped on PLO1, PLO2, PLO3, PLO4[\s\S]*at most 4 PLOs[\s\S]*remove the SDG/);
+  assert.strictEqual(capHarness.writes.length, 0, 'nothing is written when the SDG cap is reached');
 }
 
 // 10. A mapped PLO can still change or clear its own SDG at the cap.

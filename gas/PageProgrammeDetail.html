@@ -162,9 +162,10 @@
             </div>
             <div class="dash-card">
               <span class="dash-label">SDG</span>
-              <span class="dash-value" :class="{ 'dash-warn': mappingSummary.sdgMapped > mappingSummary.sdgLimit }">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgLimit }}</span></span>
-              <span class="dash-note" v-if="mappingSummary.sdgMapped > mappingSummary.sdgLimit">over the limit — remove one SDG mapping</span>
-              <span class="dash-note" v-else>PLO mapped (max {{ mappingSummary.sdgLimit }})</span>
+              <span class="dash-value" :class="{ 'dash-warn': !mappingSummary.sdgOk }">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgMin }}–{{ mappingSummary.sdgMax }}</span></span>
+              <span class="dash-note" v-if="mappingSummary.sdgMapped > mappingSummary.sdgMax">over the limit — remove one SDG mapping</span>
+              <span class="dash-note" v-else-if="mappingSummary.sdgMapped < mappingSummary.sdgMin">at least {{ mappingSummary.sdgMin }} PLOs needed</span>
+              <span class="dash-note" v-else>PLO mapped ({{ mappingSummary.sdgMin }}–{{ mappingSummary.sdgMax }})</span>
             </div>
             <div class="dash-card">
               <span class="dash-label">Teras FlexS</span>
@@ -179,7 +180,7 @@
             <span :class="{ 'gate-on': mappingSummary.baseOk }">Base fields {{ mappingSummary.ploBase }}/{{ mappingSummary.ploCount }}</span>
             <span :class="{ 'gate-on': mappingSummary.scOk }">SC domains {{ mappingSummary.scDomains }}/3</span>
             <span :class="{ 'gate-on': mappingSummary.tfOk }">Teras FlexS {{ mappingSummary.tfMapped }}</span>
-            <span :class="{ 'gate-on': mappingSummary.sdgOk }">SDG {{ mappingSummary.sdgMapped }}/{{ mappingSummary.sdgLimit }}</span>
+            <span :class="{ 'gate-on': mappingSummary.sdgOk }">SDG {{ mappingSummary.sdgMapped }}/{{ mappingSummary.sdgMin }}–{{ mappingSummary.sdgMax }}</span>
             <span class="gate-total">{{ mappingSummary.gates }}/4 requirements</span>
           </div>
         </section>
@@ -481,12 +482,12 @@
                 <option v-for="sdg in sdgs" :key="sdg.code" :value="sdg.code">{{ sdg.code }} - {{ sdg.label }}</option>
               </select>
               <p class="form-help" v-if="canMapSdg(editor.draft.code)">
-                Any PLO may carry an SDG. A programme maps at most {{ sdgLimit() }} PLOs;
-                {{ sdgMappedCodes().length }} of {{ sdgLimit() }} are used now.
+                Any PLO may carry an SDG. A programme maps {{ sdgMin() }}–{{ sdgMax() }} PLOs;
+                {{ sdgMappedCodes().length }} of {{ sdgMax() }} are used now.
               </p>
               <p class="form-help" v-else>
-                This programme already maps an SDG on {{ sdgMappedCodes().join(', ') }}.
-                Remove the SDG from one of those PLOs before mapping {{ editor.draft.code }}.
+                This programme already maps an SDG on {{ sdgMappedCodes().join(', ') }}
+                (maximum {{ sdgMax() }}). Remove the SDG from one of those PLOs before mapping {{ editor.draft.code }}.
               </p>
             </div>
             <div class="form-field">
