@@ -162,8 +162,9 @@
             </div>
             <div class="dash-card">
               <span class="dash-label">SDG</span>
-              <span class="dash-value">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgLimit }}</span></span>
-              <span class="dash-note">PLO mapped (max {{ mappingSummary.sdgLimit }})</span>
+              <span class="dash-value" :class="{ 'dash-warn': mappingSummary.sdgMapped > mappingSummary.sdgLimit }">{{ mappingSummary.sdgMapped }}<span class="dash-note"> / {{ mappingSummary.sdgLimit }}</span></span>
+              <span class="dash-note" v-if="mappingSummary.sdgMapped > mappingSummary.sdgLimit">over the limit — remove one SDG mapping</span>
+              <span class="dash-note" v-else>PLO mapped (max {{ mappingSummary.sdgLimit }})</span>
             </div>
             <div class="dash-card">
               <span class="dash-label">Teras FlexS</span>
