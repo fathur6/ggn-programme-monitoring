@@ -433,9 +433,65 @@
           </div>
           <div class="modal-actions">
             <button type="button" class="btn btn-outline" @click="closeChange" :disabled="changeSaving">Cancel</button>
-            <button type="submit" class="btn btn-primary" :disabled="changeSaving">{{ changeSaving ? 'Sending…' : 'Send for approval' }}</button>
+            <button type="submit" class="btn btn-primary" :disabled="changeSaving || !detail.canEdit">{{ changeSaving ? 'Sending…' : 'Send for approval' }}</button>
           </div>
         </form>
+
+        <div class="modal-body" style="border-top:1px solid var(--hairline)">
+          <h3 class="modal-section">Request programme sharing</h3>
+          <p class="text-sm text-muted" style="margin:0 0 12px">
+            Fakulti atau institut memohon supaya kod MQA ini dikongsi kepada mereka. PPS akan menyemak permohonan;
+            selepas diluluskan, fakulti menerima salinan pemetaannya sendiri manakala status semakan kekal milik pemilik.
+          </p>
+
+          <div v-if="shareReq.error" class="alert alert-error">{{ shareReq.error }}</div>
+          <div v-if="shareReq.notice" class="alert alert-success">{{ shareReq.notice }}</div>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="share-faculty">Faculty / institute (code)</label>
+              <input id="share-faculty" v-model.trim="shareReq.form.faculty" :readonly="!isPpsEditor"
+                :disabled="shareReq.busy" placeholder="FPI">
+              <p class="field-note" v-if="isPpsEditor">PPS may file this request for any faculty.</p>
+              <p class="field-note" v-else>Permohonan dihantar bagi pihak fakulti anda sendiri.</p>
+            </div>
+            <div class="form-field">
+              <label for="share-faculty-full">Faculty / institute name</label>
+              <input id="share-faculty-full" v-model.trim="shareReq.form.facultyFull" :readonly="!isPpsEditor"
+                :disabled="shareReq.busy" placeholder="FACULTY OF ...">
+            </div>
+            <div class="form-field" style="grid-column:1 / -1">
+              <label for="share-note">Justification (optional)</label>
+              <textarea id="share-note" v-model.trim="shareReq.form.note" rows="3" :disabled="shareReq.busy"
+                placeholder="Contoh: program ini juga ditawarkan oleh fakulti kami mulai sesi 2026/2027."></textarea>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-primary" @click="submitShareRequest" :disabled="shareReq.busy || !shareReq.form.faculty">
+              {{ shareReq.busy ? 'Menghantar…' : 'Hantar permohonan kongsi' }}
+            </button>
+          </div>
+
+          <div v-if="shareRequests && shareRequests.length" class="table-wrap" style="margin-top:14px">
+            <table class="detail-table">
+              <thead>
+                <tr><th scope="col">Tarikh</th><th scope="col">Fakulti</th><th scope="col">Pemohon</th><th scope="col">Status</th><th scope="col">Catatan PPS</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in shareRequests" :key="row.requestId">
+                  <td>{{ row.createdAtLabel }}</td>
+                  <td>{{ row.faculty }}<span v-if="row.facultyFull" class="text-muted text-sm"> · {{ row.facultyFull }}</span></td>
+                  <td>{{ row.requesterName }}<span v-if="row.scope" class="text-muted text-sm"> · {{ row.scope }}</span></td>
+                  <td>
+                    <span class="state-chip" :class="row.status === 'Approved' ? 'chip-shared' : (row.status === 'Rejected' ? 'chip-warn' : '')">{{ row.status }}</span>
+                  </td>
+                  <td>{{ row.decisionNote || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </section>
     </div>
     <div v-if="editor.open" class="modal-backdrop" @click.self="closeEdit">

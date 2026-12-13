@@ -183,6 +183,47 @@
 
         <section v-if="canAddProgramme" class="section-card">
           <div class="section-heading">
+            <h3>Programme sharing requests</h3>
+            <div class="section-heading-actions">
+              <span class="count">{{ shareReqList.length }} permohonan</span>
+              <button type="button" class="btn btn-outline btn-sm" @click="loadShareRequests" :disabled="busy">Muat semula</button>
+            </div>
+          </div>
+          <p class="text-sm text-muted" style="margin:0 0 12px">
+            Permohonan fakulti untuk berkongsi kod MQA sedia ada. Meluluskan permohonan mencipta baris salinan fakulti;
+            Kod Daftar boleh diisi serentak.
+          </p>
+          <div v-if="!shareReqList.length" class="empty-note">Tiada permohonan kongsi direkodkan.</div>
+          <div v-else class="table-wrap">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tarikh</th><th scope="col">MQA</th><th scope="col">Fakulti</th>
+                  <th scope="col">Pemohon</th><th scope="col">Sebab</th><th scope="col">Status</th>
+                  <th scope="col" class="action-cell"><span class="sr-only">Tindakan</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in shareReqList" :key="row.requestId">
+                  <td>{{ row.createdAtLabel }}</td>
+                  <td><code>{{ row.mqaCode }}</code></td>
+                  <td>{{ row.faculty }}<span v-if="row.facultyFull" class="text-muted text-sm"> · {{ row.facultyFull }}</span></td>
+                  <td>{{ row.requesterName }}<span v-if="row.scope" class="text-muted text-sm"> · {{ row.scope }}</span></td>
+                  <td>{{ row.note || '—' }}</td>
+                  <td><span class="state-chip" :class="row.status === 'Approved' ? 'chip-shared' : (row.status === 'Rejected' ? 'chip-warn' : '')">{{ row.status }}</span></td>
+                  <td class="action-cell" v-if="row.status === 'Pending'">
+                    <button type="button" class="btn btn-primary btn-sm" @click="openShareDecision(row, true)" :disabled="busy">Lulus</button>
+                    <button type="button" class="btn btn-outline btn-sm" @click="openShareDecision(row, false)" :disabled="busy">Tolak</button>
+                  </td>
+                  <td v-else class="action-cell">{{ row.decisionNote || '—' }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section v-if="canAddProgramme" class="section-card">
+          <div class="section-heading">
             <h3>Programme intake</h3>
             <div class="section-heading-actions">
               <span class="count">PPS sahaja</span>
@@ -416,6 +457,42 @@
             </table>
           </div>
         </section>
+
+    <div v-if="shareDecision.open" class="modal-backdrop" @click.self="closeShareDecision">
+      <section class="modal" role="dialog" aria-modal="true">
+        <header class="modal-header">
+          <div>
+            <h2 class="modal-title">{{ shareDecision.approve ? 'Luluskan permohonan kongsi' : 'Tolak permohonan kongsi' }}</h2>
+            <p class="modal-subtitle">
+              {{ shareDecision.row ? (shareDecision.row.mqaCode + ' · ' + shareDecision.row.faculty) : '' }}
+            </p>
+          </div>
+          <button type="button" class="modal-close" @click="closeShareDecision" :disabled="shareDecision.busy" aria-label="Close">×</button>
+        </header>
+        <div class="modal-body">
+          <div v-if="shareDecision.error" class="alert alert-error">{{ shareDecision.error }}</div>
+          <div v-if="shareDecision.row && shareDecision.row.note" class="alert alert-warn">
+            Sebab pemohon: {{ shareDecision.row.note }}
+          </div>
+          <div v-if="shareDecision.approve" class="form-field">
+            <label for="sd-register">Kod Daftar (register) — pilihan</label>
+            <input id="sd-register" v-model.trim="shareDecision.registerCode" placeholder="GB5006">
+            <p class="form-help">Jika diisi, baris daftar untuk fakulti ini dicipta serentak. Biarkan kosong jika kod belum ditetapkan.</p>
+          </div>
+          <div class="form-field">
+            <label for="sd-note">Catatan PPS</label>
+            <textarea id="sd-note" v-model.trim="shareDecision.note" rows="3"
+              placeholder="Contoh: diluluskan mulai sesi 2026/2027."></textarea>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" @click="closeShareDecision" :disabled="shareDecision.busy">Batal</button>
+            <button type="button" class="btn btn-primary" @click="confirmShareDecision" :disabled="shareDecision.busy">
+              {{ shareDecision.busy ? 'Menyimpan…' : (shareDecision.approve ? 'Luluskan' : 'Tolak') }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <div v-if="exportModal.open" class="modal-backdrop" @click.self="closeExportModal">
       <section class="modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">

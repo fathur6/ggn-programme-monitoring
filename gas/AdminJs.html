@@ -36,6 +36,8 @@
         newProgramme: { nameMy: '', name: '', mqaCode: '', progCode: '', registerCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' },
         shareForm: { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' },
         removeFaculty: '',
+        shareReqList: [],
+        shareDecision: { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null },
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
       computed: {
@@ -181,6 +183,48 @@
               self.error = err && err.message ? err.message : 'Fakulti berkongsi tidak dapat ditambah.';
             })
             .shareProgrammeFacultyApi(this.shareForm, this.sessionToken);
+        },
+        loadShareRequests: function () {
+          var self = this;
+          if (!this.canAddProgramme) return;
+          google.script.run
+            .withSuccessHandler(function (rows) { self.shareReqList = rows || []; })
+            .withFailureHandler(function () { self.shareReqList = []; })
+            .listShareRequestsApi(this.sessionToken);
+        },
+        openShareDecision: function (row, approve) {
+          this.shareDecision = {
+            open: true, row: row, approve: !!approve,
+            registerCode: '', note: '', busy: false, error: null
+          };
+        },
+        closeShareDecision: function () {
+          if (this.shareDecision.busy) return;
+          this.shareDecision = { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null };
+        },
+        confirmShareDecision: function () {
+          var self = this;
+          var row = this.shareDecision.row;
+          if (!row || this.shareDecision.busy) return;
+          this.shareDecision.busy = true;
+          this.shareDecision.error = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.notice = 'Permohonan ' + row.requestId + ': ' + result.status +
+                (result.registerCode ? ' (Kod Daftar ' + result.registerCode + ')' : '') + '.';
+              self.closeShareDecisionForce();
+              self.loadShareRequests();
+            })
+            .withFailureHandler(function (err) {
+              self.shareDecision.busy = false;
+              self.shareDecision.error = err && err.message ? err.message : 'Keputusan tidak dapat disimpan.';
+            })
+            .decideShareRequestApi(row.requestId, this.shareDecision.approve, {
+              registerCode: this.shareDecision.registerCode, note: this.shareDecision.note
+            }, this.sessionToken);
+        },
+        closeShareDecisionForce: function () {
+          this.shareDecision = { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null };
         },
         removeProgrammeFaculty: function () {
           var self = this;
@@ -392,6 +436,7 @@
         }
       },
       mounted: function () {
+        this.loadShareRequests();
         this.loadChangeRequests();
         var self = this;
         window.addEventListener('change-decided', function (event) {
