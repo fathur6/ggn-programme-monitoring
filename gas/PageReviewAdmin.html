@@ -234,6 +234,12 @@
                 fakulti berkongsi hanya mengemas kini salinannya sendiri.
               </p>
               <button type="button" class="btn btn-primary" @click="shareProgramme" :disabled="busy">Tambah fakulti</button>
+              <div class="form-field" style="margin-top:18px">
+                <label for="rm-faculty">Buang baris fakulti (pembetulan)</label>
+                <input id="rm-faculty" v-model.trim="removeFaculty" placeholder="FPI">
+                <p class="form-help">Menggunakan MQA code di atas. Baris terakhir bagi satu kod tidak boleh dibuang.</p>
+              </div>
+              <button type="button" class="btn btn-outline" @click="removeProgrammeFaculty" :disabled="busy">Buang baris fakulti</button>
             </div>
           </div>
         </section>

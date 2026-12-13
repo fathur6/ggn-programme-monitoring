@@ -35,6 +35,7 @@
         canApproveChanges: !!ADMIN_BOOT.canApproveChanges,
         newProgramme: { nameMy: '', name: '', mqaCode: '', progCode: '', registerCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' },
         shareForm: { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' },
+        removeFaculty: '',
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
       computed: {
@@ -180,6 +181,27 @@
               self.error = err && err.message ? err.message : 'Fakulti berkongsi tidak dapat ditambah.';
             })
             .shareProgrammeFacultyApi(this.shareForm, this.sessionToken);
+        },
+        removeProgrammeFaculty: function () {
+          var self = this;
+          if (this.busy) return;
+          var faculty = String(this.removeFaculty || '').trim();
+          if (!faculty) { this.error = 'Isi kod fakulti yang hendak dibuang.'; return; }
+          if (!window.confirm('Buang baris ' + this.shareForm.mqaCode + ' untuk fakulti ' + faculty + '?')) return;
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              self.notice = 'Baris ' + result.mqaCode + ' untuk fakulti ' + result.faculty + ' telah dibuang.';
+              self.removeFaculty = '';
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'Baris tidak dapat dibuang.';
+            })
+            .removeProgrammeFacultyApi({ mqaCode: this.shareForm.mqaCode, faculty: faculty }, this.sessionToken);
         },
         sharePdfFolder: function () {
           var self = this;

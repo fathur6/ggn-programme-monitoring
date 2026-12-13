@@ -35,6 +35,9 @@ function makeHarness(options) {
   const inserted = [];
   const seeded = [];
   const sheet = {
+    deleteRow: function (rowIndex) {
+      rows.splice(rowIndex - 1, 1);
+    },
     appendRow: function (row) {
       appended.push(row);
       rows.push(row.slice());
@@ -42,6 +45,9 @@ function makeHarness(options) {
     getDataRange: function () { return { getValues: function () { return rows.map(function (r) { return r.slice(); }); } }; }
   };
   const registerSheet = {
+    deleteRow: function (rowIndex) {
+      register.splice(rowIndex - 1, 1);
+    },
     appendRow: function (row) {
       registerAppended.push(row);
       register.push(row.slice());
@@ -131,7 +137,7 @@ function baseOverrides(harness, roles) {
   assert.strictEqual(row[1], 'Master of Data Science');
   assert.strictEqual(row[2], 'MQA/FA9001');
   assert.strictEqual(row[4], 'GT9001');
-  assert.strictEqual(row[6], 'FACULTY OF INFORMATICS AND COMPUTING');
+  assert.strictEqual(row[6], 'FACULTY OF INFORMATICS AND COMPUTING (FIK)', 'the faculty code is appended');
   assert.strictEqual(row[7], 'FIK', 'the faculty code is normalised to upper case');
   assert.strictEqual(row[9], 'Pemilik', 'a new programme is the owner row');
   assert.strictEqual(row[11], 'Coursework');
@@ -146,7 +152,7 @@ function baseOverrides(harness, roles) {
   assert.strictEqual(reg[1], 'BARU');
   assert.strictEqual(reg[3], 'Sarjana Sains Data');
   assert.strictEqual(reg[4], 'Master of Data Science');
-  assert.strictEqual(reg[5], 'FACULTY OF INFORMATICS AND COMPUTING');
+  assert.strictEqual(reg[5], 'FACULTY OF INFORMATICS AND COMPUTING (FIK)');
   assert.strictEqual(reg[6], 'Coursework');
   assert.strictEqual(reg[7], '0611');
   assert.strictEqual(reg[8], 'AKTIF');
@@ -232,9 +238,54 @@ function baseOverrides(harness, roles) {
   assert.strictEqual(harness.registerAppended.length, 1, 'the sharing faculty gets its own register row');
   const reg = harness.registerAppended[0];
   assert.strictEqual(reg[0], 'GB5010');
-  assert.strictEqual(reg[5], 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES');
+  assert.strictEqual(reg[5], 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)');
   assert.strictEqual(reg[10], 'MQA/FA5572');
   assert.deepStrictEqual(harness.inserted, [], 'the partner tab is created lazily on first access');
+}
+
+// 9. A duplicate Kod Daftar is refused before ANY row is written.
+{
+  const register = [REGISTER_HEADER, ['GB5005', 'BARU', '', 'Sarjana', 'Master', 'FACULTY X', 'Research', '0231', 'AKTIF', 'YA', 'MQA/FA5572', '']];
+  const harness = makeHarness({ register: register });
+  const app = makeApp(baseOverrides(harness));
+  assert.throws(function () {
+    app.shareProgrammeFacultyApi({
+      mqaCode: 'MQA/FA5572', faculty: 'FPI', registerCode: 'GB5005',
+      facultyFull: 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES'
+    }, 'tok');
+  }, /Kod Daftar GB5005 sudah wujud/);
+  assert.strictEqual(harness.appended.length, 0, 'no programme row is left behind');
+  assert.strictEqual(harness.registerAppended.length, 0, 'no register row is written');
+}
+
+// 10. The faculty label always carries its code in brackets.
+{
+  const harness = makeHarness({});
+  const app = makeApp(baseOverrides(harness));
+  app.shareProgrammeFacultyApi({
+    mqaCode: 'MQA/FA5572', faculty: 'FPI', facultyFull: 'faculty of islamic contemporary studies'
+  }, 'tok');
+  assert.strictEqual(harness.appended[0][6], 'faculty of islamic contemporary studies (FPI)',
+    'the code suffix is appended for consistent grouping');
+}
+
+// 11. Removing a faculty row is precise and refuses the last row.
+{
+  const rows = PROGRAMME_ROWS.concat([
+    ['Sarjana Pengajian Bahasa Arab', 'Master of Arabic Language Studies', 'MQA/FA5572', '0231', 'GB5006', '5 Jun 2013', 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)', 'FPI', 'Ya', 'Berkongsi', 'FBK', 'Research']
+  ]);
+  const harness = makeHarness({ rows: rows });
+  const app = makeApp(baseOverrides(harness));
+  const result = app.removeProgrammeFacultyApi({ mqaCode: 'mqa/fa5572', faculty: 'fpi' }, 'tok');
+  assert.strictEqual(result.faculty, 'FPI');
+  assert.strictEqual(harness.rows.length, 2, 'only the partner row is removed');
+
+  const single = makeHarness({});
+  const singleApp = makeApp(baseOverrides(single));
+  assert.throws(function () {
+    singleApp.removeProgrammeFacultyApi({ mqaCode: 'MQA/FA5572', faculty: 'FBK' }, 'tok');
+  }, /satu-satunya baris/);
+  assert.strictEqual(single.rows.length, 2, 'the last row is kept');
 }
 
 console.log('programme intake contract: OK');

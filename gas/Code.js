@@ -1319,6 +1319,33 @@ function cleanProgrammeText_(value, limit) {
   return String(value == null ? '' : value).trim().slice(0, limit || 200);
 }
 
+/** Faculty labels carry the code in brackets, e.g. "FACULTY OF X (FBK)". */
+function normaliseFacultyFull_(name, code) {
+  var label = String(name || '').trim().replace(/\s+/g, ' ');
+  var facultyCode = String(code || '').trim().toUpperCase();
+  if (!label) return label;
+  // Replace or append the "(CODE)" suffix so the directory groups consistently.
+  var stripped = label.replace(/\s*\([A-Z0-9]+\)\s*$/i, '').trim();
+  return facultyCode ? stripped + ' (' + facultyCode + ')' : stripped;
+}
+
+/** A Kod Daftar must be free before either intake action writes anything. */
+function assertRegisterCodeAvailable_(code) {
+  var wanted = String(code || '').trim().toUpperCase();
+  if (!wanted) return;
+  var sheet = programmeSpreadsheet_().getSheetByName(REGISTER_TAB_);
+  if (!sheet) return;
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) return;
+  var cols = registerColumns_(values[0]);
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][cols.kod] || '').trim().toUpperCase() === wanted) {
+      throw new Error('Kod Daftar ' + wanted + ' sudah wujud dalam daftar (MQA ' +
+        (String(values[i][cols.mqa] || '').trim() || '—') + ').');
+    }
+  }
+}
+
 /** Register reads are cached; a new code must show up immediately. */
 function clearRegisterCache_() {
   try {
@@ -1383,6 +1410,10 @@ function createProgrammeApi(payload, sessionToken) {
 
   if (!nameMy || !name || !mqaCode) throw new Error('Nama BM, nama EN dan MQA code wajib diisi.');
   if (!faculty || !facultyFull) throw new Error('Fakulti dan kod fakulti wajib diisi.');
+  facultyFull = normaliseFacultyFull_(facultyFull, faculty);
+  // Check the register code before any write so a failure cannot leave a row
+  // (or a seeded tab) behind.
+  assertRegisterCodeAvailable_(registerCode);
 
   var ss = programmeSpreadsheet_();
   var sheet = ss.getSheetByName('Programme');
@@ -1429,6 +1460,49 @@ function createProgrammeApi(payload, sessionToken) {
 }
 
 /**
+ * Remove one faculty row for an MQA code, for mistakes made during intake.
+ * Refuses to remove the last row of a code so a programme cannot disappear
+ * without the normal deletion request (DAF-96).
+ */
+function removeProgrammeFacultyApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var mqaCode = cleanProgrammeText_(input.mqaCode, 60).toUpperCase();
+  var faculty = cleanProgrammeText_(input.faculty, 24).toUpperCase();
+  if (!mqaCode || !faculty) throw new Error('MQA code dan kod fakulti wajib diisi.');
+
+  var sheet = programmeSpreadsheet_().getSheetByName('Programme');
+  if (!sheet) throw new Error('Sheet "Programme" tidak ditemui.');
+  var data = sheet.getDataRange().getValues();
+  var matches = [];
+  var rowsForCode = 0;
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][2] || '').trim().toUpperCase() === mqaCode) {
+      rowsForCode++;
+      if (String(data[i][7] || '').trim().toUpperCase() === faculty) matches.push(i + 1);
+    }
+  }
+  if (!matches.length) throw new Error('Baris ' + mqaCode + ' untuk fakulti ' + faculty + ' tidak ditemui.');
+  if (matches.length > 1) throw new Error('Lebih daripada satu baris sepadan; semak sheet Programme secara manual.');
+  if (rowsForCode <= 1) throw new Error('Ini satu-satunya baris untuk ' + mqaCode + '; guna permohonan pemadaman program.');
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
+  if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
+  try {
+    sheet.deleteRow(matches[0]);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+  clearRegisterCache_();
+
+  return { ok: true, mqaCode: mqaCode, faculty: faculty, removedBy: session.email || '' };
+}
+
+/**
  * Add a sharing faculty for an existing MQA code: the row copies the owner's
  * metadata and records Peranan = Berkongsi and the owning faculty (DAF-96).
  * The partner tab is created automatically the first time that faculty opens
@@ -1442,6 +1516,8 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   var facultyFull = cleanProgrammeText_(input.facultyFull, 160);
   var registerCode = cleanProgrammeText_(input.registerCode, 40).toUpperCase();
   if (!mqaCode || !faculty || !facultyFull) throw new Error('MQA code, fakulti dan kod fakulti wajib diisi.');
+  facultyFull = normaliseFacultyFull_(facultyFull, faculty);
+  assertRegisterCodeAvailable_(registerCode);
 
   var rows = getProgrammes_().filter(function (p) {
     return String(p.mqaCode || '').trim().toUpperCase() === mqaCode.toUpperCase();
