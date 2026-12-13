@@ -1333,21 +1333,47 @@ function normaliseFacultyFull_(name, code) {
   return facultyCode ? stripped + ' (' + facultyCode + ')' : stripped;
 }
 
-/** A Kod Daftar must be free before either intake action writes anything. */
-function assertRegisterCodeAvailable_(code) {
+/**
+ * State of a Kod Daftar before an intake action writes anything.
+ * `exists` means the register already holds this code; that is only acceptable
+ * when it belongs to the same MQA code and faculty, so no duplicate is created.
+ */
+function registerCodeState_(code, mqaCode, facultyCode, facultyFull) {
   var wanted = String(code || '').trim().toUpperCase();
-  if (!wanted) return;
+  if (!wanted) return { ok: true, exists: false };
   var sheet = programmeSpreadsheet_().getSheetByName(REGISTER_TAB_);
-  if (!sheet) return;
+  if (!sheet) return { ok: true, exists: false };
   var values = sheet.getDataRange().getValues();
-  if (!values.length) return;
+  if (!values.length) return { ok: true, exists: false };
   var cols = registerColumns_(values[0]);
+  var upper = function (value) { return String(value || '').trim().toUpperCase(); };
+  var wantedMqa = upper(mqaCode);
+  var wantedFaculty = upper(facultyCode);
+  var wantedName = wantedFaculty ? normaliseFacultyFull_(facultyFull, wantedFaculty) : '';
+
   for (var i = 1; i < values.length; i++) {
-    if (String(values[i][cols.kod] || '').trim().toUpperCase() === wanted) {
-      throw new Error('Kod Daftar ' + wanted + ' sudah wujud dalam daftar (MQA ' +
-        (String(values[i][cols.mqa] || '').trim() || '—') + ').');
-    }
+    if (upper(values[i][cols.kod]) !== wanted) continue;
+    var rowMqa = upper(values[i][cols.mqa]);
+    var rowFacultyName = String(values[i][cols.faculty] || '').trim();
+    var rowFacultyCode = registerFacultyCode_(rowFacultyName);
+    var sameMqa = !wantedMqa || rowMqa === wantedMqa;
+    var sameFaculty = !wantedFaculty || upper(rowFacultyCode) === wantedFaculty ||
+      (wantedName && normaliseFacultyFull_(rowFacultyName, wantedFaculty) === wantedName);
+    if (sameMqa && sameFaculty) return { ok: true, exists: true };
+    return {
+      ok: false, exists: true,
+      message: 'Kod Daftar ' + wanted + ' sudah wujud dalam daftar untuk MQA ' +
+        (rowMqa || '—') + ' / fakulti ' + (rowFacultyCode || rowFacultyName || '—') + '.'
+    };
   }
+  return { ok: true, exists: false };
+}
+
+/** Throws when a Kod Daftar belongs to a different programme or faculty. */
+function assertRegisterCodeUsable_(code, mqaCode, facultyCode, facultyFull) {
+  var state = registerCodeState_(code, mqaCode, facultyCode, facultyFull);
+  if (!state.ok) throw new Error(state.message);
+  return state;
 }
 
 /** Register reads are cached; a new code must show up immediately. */
@@ -1417,7 +1443,7 @@ function createProgrammeApi(payload, sessionToken) {
   facultyFull = normaliseFacultyFull_(facultyFull, faculty);
   // Check the register code before any write so a failure cannot leave a row
   // (or a seeded tab) behind.
-  assertRegisterCodeAvailable_(registerCode);
+  var registerState = assertRegisterCodeUsable_(registerCode, mqaCode, faculty, facultyFull);
 
   var ss = programmeSpreadsheet_();
   var sheet = ss.getSheetByName('Programme');
@@ -1444,7 +1470,7 @@ function createProgrammeApi(payload, sessionToken) {
       facultyFull, faculty, '', PROGRAMME_ROLE_OWNER_, '', mode
     ]);
     seedProgrammeTab_(ss.insertSheet(tabName));
-    if (registerCode) {
+    if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: mqaCode, nameMy: nameMy, name: name,
         facultyFull: facultyFull, mode: mode, nec: nec
@@ -1671,14 +1697,14 @@ function decideShareRequestApi(requestId, approve, payload, sessionToken) {
   }
 
   var registerCode = cleanProgrammeText_(input.registerCode, 40).toUpperCase();
-  assertRegisterCodeAvailable_(registerCode);
+  var registerState = assertRegisterCodeUsable_(registerCode, record.MQACode, record.Faculty, record.FacultyFull);
   var lock = LockService.getScriptLock();
   var locked = false;
   try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
     appendSharingRow_(record.MQACode, record.Faculty, record.FacultyFull);
-    if (registerCode) {
+    if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: record.MQACode,
         nameMy: record.MQACode && (getProgrammes_().filter(function (p) { return p.mqaCode === record.MQACode; })[0] || {}).nameMy,
@@ -1782,7 +1808,7 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   var registerCode = cleanProgrammeText_(input.registerCode, 40).toUpperCase();
   if (!mqaCode || !faculty || !facultyFull) throw new Error('MQA code, fakulti dan kod fakulti wajib diisi.');
   facultyFull = normaliseFacultyFull_(facultyFull, faculty);
-  assertRegisterCodeAvailable_(registerCode);
+  var registerState = assertRegisterCodeUsable_(registerCode, mqaCode, faculty, facultyFull);
 
   var rows = getProgrammes_().filter(function (p) {
     return String(p.mqaCode || '').trim().toUpperCase() === mqaCode.toUpperCase();
@@ -1820,7 +1846,7 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
     sheet.appendRow(row);
-    if (registerCode) {
+    if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: mqaCode, nameMy: row[0], name: row[1],
         facultyFull: facultyFull, mode: row[11], nec: row[3]

@@ -84,7 +84,8 @@ function baseOverrides(harness, roles) {
       return harness.rows.slice(1).map(function (row) {
         return {
           mqaCode: row[2], nameMy: row[0], name: row[1], progCode: row[4],
-          faculty: row[7], role: row[9] || 'Pemilik', ownerFaculty: row[10] || row[7]
+          faculty: row[7], facultyFull: row[6],
+          role: row[9] || 'Pemilik', ownerFaculty: row[10] || row[7]
         };
       });
     }
@@ -160,7 +161,20 @@ function baseOverrides(harness, roles) {
   assert.strictEqual(reg[10], 'MQA/FA9001');
 }
 
-// 4b. A duplicate Kod Daftar blocks the programme (and the register row).
+// 4a. A register row that already matches this programme and faculty is reused.
+{
+  const register = [REGISTER_HEADER, ['GB5005', 'BARU', '', 'Sarjana', 'Master', 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)', 'Research', '0231', 'AKTIF', 'YA', 'MQA/FA5572', '']];
+  const harness = makeHarness({ register: register });
+  const app = makeApp(baseOverrides(harness));
+  const result = app.shareProgrammeFacultyApi({
+    mqaCode: 'MQA/FA5572', faculty: 'FPI', registerCode: 'GB5005',
+    facultyFull: 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES'
+  }, 'tok');
+  assert.strictEqual(result.registerCode, 'GB5005');
+  assert.strictEqual(harness.registerAppended.length, 0, 'the existing register row is not duplicated');
+}
+
+// 4b. A Kod Daftar that belongs to another programme is refused.
 {
   const register = [REGISTER_HEADER, ['GB5005', 'BARU', '', 'Sarjana', 'Master', 'FACULTY X', 'Research', '0231', 'AKTIF', 'YA', 'MQA/FA5572', '']];
   const harness = makeHarness({ register: register });
@@ -170,7 +184,7 @@ function baseOverrides(harness, roles) {
       nameMy: 'Sarjana Baharu', name: 'New Master', mqaCode: 'MQA/FA9100', registerCode: 'gb5005',
       faculty: 'FBK', facultyFull: 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)'
     }, 'tok');
-  }, /Kod Daftar GB5005 sudah wujud/);
+  }, /Kod Daftar GB5005 sudah wujud dalam daftar untuk MQA MQA\/FA5572/);
   assert.strictEqual(harness.registerAppended.length, 0);
 }
 
