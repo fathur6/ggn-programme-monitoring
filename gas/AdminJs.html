@@ -37,6 +37,7 @@
         shareForm: { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' },
         removeFaculty: '',
         shareReqList: [],
+        auditLog: [],
         shareDecision: { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null },
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
@@ -183,6 +184,14 @@
               self.error = err && err.message ? err.message : 'Fakulti berkongsi tidak dapat ditambah.';
             })
             .shareProgrammeFacultyApi(this.shareForm, this.sessionToken);
+        },
+        loadAuditLog: function () {
+          var self = this;
+          if (!this.canAddProgramme) return;
+          google.script.run
+            .withSuccessHandler(function (rows) { self.auditLog = rows || []; })
+            .withFailureHandler(function () { self.auditLog = []; })
+            .listProgrammeAuditApi(this.sessionToken, 200);
         },
         loadShareRequests: function () {
           var self = this;
@@ -437,6 +446,7 @@
       },
       mounted: function () {
         this.loadShareRequests();
+        this.loadAuditLog();
         this.loadChangeRequests();
         var self = this;
         window.addEventListener('change-decided', function (event) {

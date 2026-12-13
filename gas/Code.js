@@ -1310,6 +1310,103 @@ function sharePdfFolderWithDirectoryApi(sessionToken) {
   };
 }
 
+/* ── Programme row audit trail ───────────────────────────────────────────── */
+
+var PROGRAMME_AUDIT_SHEET_ = 'ProgrammeAudit';
+var PROGRAMME_AUDIT_HEADERS_ = ['AuditId', 'At', 'Actor', 'ActorEmail', 'ActorRole',
+  'Action', 'MQACode', 'Faculty', 'Field', 'Before', 'After', 'Source', 'Note'];
+
+function programmeAuditSheet_() {
+  var ss = programmeSpreadsheet_();
+  var sheet = ss.getSheetByName(PROGRAMME_AUDIT_SHEET_);
+  if (!sheet) {
+    sheet = ss.insertSheet(PROGRAMME_AUDIT_SHEET_);
+    sheet.getRange(1, 1, 1, PROGRAMME_AUDIT_HEADERS_.length).setValues([PROGRAMME_AUDIT_HEADERS_]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function actorRoles_(session) {
+  try {
+    return (reviewRolesFor_(session && session.email) || []).join(' ');
+  } catch (err) {
+    return '';
+  }
+}
+
+/**
+ * Append audit rows for a programme-row change. One row per changed field keeps
+ * the trail readable and searchable; create/delete use Field = "(row)".
+ * Never throws: the change is already applied, so a failed log must not undo it.
+ */
+function auditProgramme_(session, action, mqaCode, faculty, entries, source, note) {
+  try {
+    var list = entries && entries.length ? entries : [{ field: '(row)', before: '', after: '' }];
+    var rows = [];
+    var stamp = new Date();
+    var actor = (session && session.name) || (session && session.email) || 'sistem';
+    var email = (session && session.email) || '';
+    var roles = actorRoles_(session);
+    list.forEach(function (entry) {
+      rows.push([
+        'PA-' + Utilities.getUuid().slice(0, 8).toUpperCase(),
+        stamp, actor, email, roles,
+        action, String(mqaCode || ''), String(faculty || ''),
+        String(entry.field || ''), String(entry.before == null ? '' : entry.before),
+        String(entry.after == null ? '' : entry.after),
+        String(source || ''), String(note || '')
+      ]);
+    });
+    var sheet = programmeAuditSheet_();
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, PROGRAMME_AUDIT_HEADERS_.length).setValues(rows);
+    SpreadsheetApp.flush();
+    return rows.length;
+  } catch (err) {
+    console.error('Programme audit write failed: ' + (err && err.message ? err.message : err));
+    return 0;
+  }
+}
+
+function programmeAuditRows_() {
+  var sheet = programmeSpreadsheet_().getSheetByName(PROGRAMME_AUDIT_SHEET_);
+  if (!sheet) return [];
+  var data = sheet.getDataRange().getValues();
+  if (data.length < 2) return [];
+  var headers = data[0].map(function (value) { return String(value).trim(); });
+  return data.slice(1).filter(function (row) {
+    return row.some(function (cell) { return String(cell || '').trim() !== ''; });
+  }).map(function (row) {
+    var record = {};
+    headers.forEach(function (header, column) { if (header) record[header] = row[column]; });
+    var at = record.At instanceof Date ? record.At : new Date(record.At);
+    return {
+      auditId: String(record.AuditId || ''),
+      atLabel: isNaN(at.getTime()) ? '' : Utilities.formatDate(at, TIME_ZONE_, 'dd/MM/yyyy HH:mm'),
+      sortKey: isNaN(at.getTime()) ? 0 : at.getTime(),
+      actor: String(record.Actor || ''),
+      actorEmail: String(record.ActorEmail || ''),
+      actorRole: String(record.ActorRole || ''),
+      action: String(record.Action || ''),
+      mqaCode: String(record.MQACode || ''),
+      faculty: String(record.Faculty || ''),
+      field: String(record.Field || ''),
+      before: String(record.Before || ''),
+      after: String(record.After || ''),
+      source: String(record.Source || ''),
+      note: String(record.Note || '')
+    };
+  }).filter(function (record) { return record.auditId; })
+    .sort(function (left, right) { return right.sortKey - left.sortKey; });
+}
+
+/** PPS reads the trail; the page shows the newest entries first. */
+function listProgrammeAuditApi(sessionToken, limit) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var size = Math.min(Math.max(Number(limit) || 200, 1), 500);
+  return programmeAuditRows_().slice(0, size);
+}
+
 /** PPS roles may create programme rows; everyone else reads only. */
 function requirePpsEditor_(session) {
   if (!session) throw new Error('Sesi tidak sah.');
@@ -1470,6 +1567,13 @@ function createProgrammeApi(payload, sessionToken) {
       facultyFull, faculty, '', PROGRAMME_ROLE_OWNER_, '', mode
     ]);
     seedProgrammeTab_(ss.insertSheet(tabName));
+    auditProgramme_(session, 'create', mqaCode, faculty, [
+      { field: 'nameMy', before: '', after: nameMy },
+      { field: 'name', before: '', after: name },
+      { field: 'progCode', before: '', after: progCode },
+      { field: 'mode', before: '', after: mode },
+      { field: 'roleRaw', before: '', after: PROGRAMME_ROLE_OWNER_ }
+    ], 'Programme intake', 'New programme row + tab ' + tabName);
     if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: mqaCode, nameMy: nameMy, name: name,
@@ -1635,7 +1739,7 @@ function listShareRequestsApi(sessionToken) {
 }
 
 /** Copy the owner row to a partner row for one faculty. */
-function appendSharingRow_(mqaCode, faculty, facultyFull) {
+function appendSharingRow_(mqaCode, faculty, facultyFull, session, source) {
   var rows = getProgrammes_().filter(function (programme) {
     return String(programme.mqaCode || '').trim().toUpperCase() === String(mqaCode || '').trim().toUpperCase();
   });
@@ -1666,6 +1770,12 @@ function appendSharingRow_(mqaCode, faculty, facultyFull) {
   row[9] = PROGRAMME_ROLE_PARTNER_;
   row[10] = owner.faculty;
   sheet.appendRow(row);
+  auditProgramme_(session || null, 'create', mqaCode, String(faculty || '').trim().toUpperCase(), [
+    { field: 'nameMy', before: '', after: row[0] },
+    { field: 'name', before: '', after: row[1] },
+    { field: 'roleRaw', before: '', after: PROGRAMME_ROLE_PARTNER_ },
+    { field: 'ownerFacultyRaw', before: '', after: owner.faculty }
+  ], source || 'Sharing faculty', 'Partner row copied from ' + owner.faculty);
   return { ownerFaculty: owner.faculty, row: row };
 }
 
@@ -1703,7 +1813,8 @@ function decideShareRequestApi(requestId, approve, payload, sessionToken) {
   try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
-    appendSharingRow_(record.MQACode, record.Faculty, record.FacultyFull);
+    appendSharingRow_(record.MQACode, record.Faculty, record.FacultyFull, session,
+      'Approved sharing request ' + record.RequestId);
     if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: record.MQACode,
@@ -1777,12 +1888,17 @@ function removeProgrammeFacultyApi(payload, sessionToken) {
   if (matches.length > 1) throw new Error('Lebih daripada satu baris sepadan; semak sheet Programme secara manual.');
   if (rowsForCode <= 1) throw new Error('Ini satu-satunya baris untuk ' + mqaCode + '; guna permohonan pemadaman program.');
 
+  var removed = data[matches[0] - 1] || [];
   var lock = LockService.getScriptLock();
   var locked = false;
   try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
     sheet.deleteRow(matches[0]);
+    auditProgramme_(session, 'delete', mqaCode, faculty, [
+      { field: '(row)', before: 'nameMy=' + String(removed[0] || '') + ' | name=' + String(removed[1] || '') +
+        ' | role=' + String(removed[9] || '') + ' | owner=' + String(removed[10] || ''), after: '' }
+    ], 'Faculty row repair', 'Removed one faculty row');
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
@@ -1846,6 +1962,12 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
     sheet.appendRow(row);
+    auditProgramme_(session, 'create', mqaCode, faculty, [
+      { field: 'nameMy', before: '', after: row[0] },
+      { field: 'name', before: '', after: row[1] },
+      { field: 'roleRaw', before: '', after: PROGRAMME_ROLE_PARTNER_ },
+      { field: 'ownerFacultyRaw', before: '', after: row[10] }
+    ], 'Sharing faculty', 'Partner row copied from ' + row[10]);
     if (registerCode && !registerState.exists) {
       appendRegisterCode_({
         code: registerCode, mqaCode: mqaCode, nameMy: row[0], name: row[1],
@@ -2412,15 +2534,29 @@ function decideChangeRequestApi(requestId, decision, sessionToken) {
       if (String(changes.__action || '') === 'delete') {
         // Remove the register rows; the programme tab is kept for archive.
         for (var d = progData.length - 1; d >= 1; d--) {
-          if (String(progData[d][2] || '').trim() === code) progSheet.deleteRow(d + 1);
+          if (String(progData[d][2] || '').trim() !== code) continue;
+          auditProgramme_(session, 'delete', code, String(progData[d][7] || ''), [
+            { field: '(row)', before: 'nameMy=' + String(progData[d][0] || '') +
+              ' | name=' + String(progData[d][1] || ''), after: '' }
+          ], 'Approved deletion request ' + id);
+          progSheet.deleteRow(d + 1);
         }
       } else {
         for (var r = 1; r < progData.length; r++) {
           if (String(progData[r][2] || '').trim() !== code) continue;
+          var auditEntries = [];
           Object.keys(changes).forEach(function (field) {
             var col = PROGRAMME_META_COLUMNS_[field];
-            if (col) progSheet.getRange(r + 1, col).setValue(changes[field]);
+            if (!col) return;
+            auditEntries.push({
+              field: field,
+              before: String(progData[r][col - 1] == null ? '' : progData[r][col - 1]),
+              after: String(changes[field] == null ? '' : changes[field])
+            });
+            progSheet.getRange(r + 1, col).setValue(changes[field]);
           });
+          auditProgramme_(session, 'change', code, String(progData[r][7] || ''), auditEntries,
+            'Approved change request ' + id);
         }
       }
       try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}

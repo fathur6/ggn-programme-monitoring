@@ -183,6 +183,44 @@
 
         <section v-if="canAddProgramme" class="section-card">
           <div class="section-heading">
+            <h3>Programme audit log</h3>
+            <div class="section-heading-actions">
+              <span class="count">{{ auditLog.length }} entri</span>
+              <button type="button" class="btn btn-outline btn-sm" @click="loadAuditLog" :disabled="busy">Muat semula</button>
+            </div>
+          </div>
+          <p class="text-sm text-muted" style="margin:0 0 12px">
+            Setiap perubahan pada baris <code>Programme</code> direkodkan: siapa, bila, medan, nilai sebelum dan selepas.
+          </p>
+          <div v-if="!auditLog.length" class="empty-note">Tiada perubahan direkodkan lagi.</div>
+          <div v-else class="table-wrap">
+            <table class="detail-table">
+              <thead>
+                <tr>
+                  <th scope="col">Masa</th><th scope="col">Pelaku</th><th scope="col">Tindakan</th>
+                  <th scope="col">MQA</th><th scope="col">Fakulti</th><th scope="col">Medan</th>
+                  <th scope="col">Sebelum</th><th scope="col">Selepas</th><th scope="col">Sumber</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in auditLog" :key="row.auditId">
+                  <td>{{ row.atLabel }}</td>
+                  <td>{{ row.actor }}<span v-if="row.actorRole" class="text-muted text-sm"> · {{ row.actorRole }}</span></td>
+                  <td><span class="state-chip" :class="row.action === 'delete' ? 'chip-warn' : (row.action === 'create' ? 'chip-shared' : '')">{{ row.action }}</span></td>
+                  <td><code>{{ row.mqaCode }}</code></td>
+                  <td>{{ row.faculty }}</td>
+                  <td>{{ row.field }}</td>
+                  <td>{{ row.before || '—' }}</td>
+                  <td>{{ row.after || '—' }}</td>
+                  <td>{{ row.source }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section v-if="canAddProgramme" class="section-card">
+          <div class="section-heading">
             <h3>Programme sharing requests</h3>
             <div class="section-heading-actions">
               <span class="count">{{ shareReqList.length }} permohonan</span>
