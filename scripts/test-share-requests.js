@@ -17,7 +17,9 @@ const HEADERS = ['RequestId', 'MQACode', 'Faculty', 'FacultyFull', 'OwnerFaculty
 
 const PROGRAMME_ROWS = [
   ['Nama BM', 'Name EN', 'MQA Code', 'NEC', 'Kod Program', 'Akreditasi', 'Fakulti Penuh', 'Fakulti', 'Kongsi', 'Peranan', 'Fakulti Pemilik', 'Mod'],
-  ['Sarjana', 'Master', 'MQA/FA5572', '0231', 'GB5005', '5 Jun 2013', 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)', 'FBK', '', 'Pemilik', '', 'Research']
+  ['Sarjana', 'Master', 'MQA/FA5572', '0231', 'GB5005', '5 Jun 2013', 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)', 'FBK', '', 'Pemilik', '', 'Research'],
+  ['Sarjana Islam', 'Master of Islamic Studies', 'MQA/FA7001', '0224', 'GI5001', '1 Jan 2020', 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)', 'FPI', '', 'Pemilik', '', 'Research'],
+  ['Sarjana Komputer', 'Master of Computing', 'MQA/FA7002', '0611', 'GK5001', '1 Jan 2020', 'FACULTY OF INFORMATICS AND COMPUTING (FIK)', 'FIK', '', 'Pemilik', '', 'Research']
 ];
 
 function makeHarness(options) {
@@ -120,6 +122,19 @@ const ppsSession = { name: 'PPS APPROVER', email: 'pps@unisza.edu.my', faculty: 
   assert.strictEqual(harness.requests[1][8], 'PPS');
 }
 
+// 3b. An unknown or administrative scope is not a faculty.
+{
+  const harness = makeHarness({});
+  const app = makeApp(harness, { session: ppsSession, pps: true });
+  assert.throws(function () {
+    app.submitShareRequestApi('MQA/FA5572', { faculty: 'ADMIN' }, 'tok');
+  }, /tidak dikenali/);
+  assert.throws(function () {
+    app.submitShareRequestApi('MQA/FA5572', { faculty: 'ZZZ' }, 'tok');
+  }, /tidak dikenali/);
+  assert.strictEqual(harness.requests.length, 1, 'nothing is stored');
+}
+
 // 4. A faculty that already holds the code cannot request it.
 {
   const harness = makeHarness({});
@@ -152,8 +167,8 @@ const ppsSession = { name: 'PPS APPROVER', email: 'pps@unisza.edu.my', faculty: 
   const app = makeApp(harness, { session: ppsSession, pps: true });
   const result = app.decideShareRequestApi('SR-2', true, { registerCode: 'GB5010' }, 'tok');
   assert.strictEqual(result.status, 'Approved');
-  assert.strictEqual(harness.programmes.length, 3, 'the partner row is created');
-  const partner = harness.programmes[2];
+  assert.strictEqual(harness.programmes.length, 5, 'the partner row is created');
+  const partner = harness.programmes[harness.programmes.length - 1];
   assert.strictEqual(partner[7], 'FPI');
   assert.strictEqual(partner[9], 'Berkongsi');
   assert.strictEqual(partner[10], 'FBK', 'the owner is recorded');
@@ -170,7 +185,7 @@ const ppsSession = { name: 'PPS APPROVER', email: 'pps@unisza.edu.my', faculty: 
   assert.strictEqual(result.status, 'Rejected');
   assert.strictEqual(harness.requests[1][9], 'Rejected');
   assert.strictEqual(harness.requests[1][12], 'Belum ditawarkan');
-  assert.strictEqual(harness.programmes.length, 2, 'no programme row is added');
+  assert.strictEqual(harness.programmes.length, 4, 'no programme row is added');
 }
 
 // 8. A decided request cannot be decided twice.

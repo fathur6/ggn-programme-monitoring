@@ -449,16 +449,17 @@
 
           <div class="form-grid">
             <div class="form-field">
-              <label for="share-faculty">Faculty / institute (code)</label>
-              <input id="share-faculty" v-model.trim="shareReq.form.faculty" :readonly="!isPpsEditor"
-                :disabled="shareReq.busy" placeholder="FPI">
+              <label for="share-faculty">Faculty / institute</label>
+              <select v-if="isPpsEditor" id="share-faculty" v-model="shareReq.form.faculty"
+                @change="syncShareFaculty" :disabled="shareReq.busy">
+                <option value="" disabled>Pilih fakulti / institut…</option>
+                <option v-for="faculty in faculties" :key="faculty.code" :value="faculty.code">
+                  {{ faculty.full }} ({{ faculty.code }})
+                </option>
+              </select>
+              <input v-else id="share-faculty" :value="shareReq.form.facultyFull || shareReq.form.faculty" readonly disabled>
               <p class="field-note" v-if="isPpsEditor">PPS may file this request for any faculty.</p>
               <p class="field-note" v-else>Permohonan dihantar bagi pihak fakulti anda sendiri.</p>
-            </div>
-            <div class="form-field">
-              <label for="share-faculty-full">Faculty / institute name</label>
-              <input id="share-faculty-full" v-model.trim="shareReq.form.facultyFull" :readonly="!isPpsEditor"
-                :disabled="shareReq.busy" placeholder="FACULTY OF ...">
             </div>
             <div class="form-field" style="grid-column:1 / -1">
               <label for="share-note">Justification (optional)</label>

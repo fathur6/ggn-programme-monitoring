@@ -477,6 +477,12 @@
           this.loadShareRequests();
           this.changeOpen = true;
         },
+        syncShareFaculty: function () {
+          var selected = (this.faculties || []).filter(function (faculty) {
+            return faculty.code === this.shareReq.form.faculty;
+          }, this)[0];
+          this.shareReq.form.facultyFull = selected ? selected.full : this.shareReq.form.facultyFull;
+        },
         loadShareRequests: function () {
           var self = this;
           if (!this.detail || !this.detail.mqaCode) return;
