@@ -181,6 +181,57 @@
           </div>
         </section>
 
+        <section v-if="canAddProgramme" class="section-card">
+          <div class="section-heading">
+            <h3>Programme intake</h3>
+            <div class="section-heading-actions">
+              <span class="count">PPS sahaja</span>
+            </div>
+          </div>
+          <p class="text-sm text-muted" style="margin:0 0 14px">
+            Daftar program baharu daripada zero, atau tambah fakulti lain sebagai berkongsi bagi MQA code yang sudah ada.
+            Tab PEO/PLO baharu dijana secara automatik; kod register kekal diurus melalui sheet ProgrammeRegister.
+          </p>
+          <div class="form-grid">
+            <div>
+              <h4 class="modal-section">Program baharu</h4>
+              <div class="form-field"><label for="np-name-my">Nama program (BM)</label>
+                <input id="np-name-my" v-model.trim="newProgramme.nameMy" placeholder="Sarjana ..."></div>
+              <div class="form-field"><label for="np-name-en">Programme name (EN)</label>
+                <input id="np-name-en" v-model.trim="newProgramme.name" placeholder="Master of ..."></div>
+              <div class="form-field"><label for="np-mqa">MQA reference code</label>
+                <input id="np-mqa" v-model.trim="newProgramme.mqaCode" placeholder="MQA/FA5572"></div>
+              <div class="form-field"><label for="np-code">Programme code</label>
+                <input id="np-code" v-model.trim="newProgramme.progCode" placeholder="GB5005"></div>
+              <div class="form-field"><label for="np-nec">NEC 2020</label>
+                <input id="np-nec" v-model.trim="newProgramme.nec" placeholder="0231 - Language Acquisition"></div>
+              <div class="form-field"><label for="np-accreditation">Accreditation approval date</label>
+                <input id="np-accreditation" v-model.trim="newProgramme.accreditation" placeholder="5 Jun 2013"></div>
+              <div class="form-field"><label for="np-mode">Programme mode</label>
+                <input id="np-mode" v-model.trim="newProgramme.mode" placeholder="Research / Coursework / Mixed-mode"></div>
+              <div class="form-field"><label for="np-faculty-full">Faculty / institute</label>
+                <input id="np-faculty-full" v-model.trim="newProgramme.facultyFull" placeholder="FACULTY OF ..."></div>
+              <div class="form-field"><label for="np-faculty">Faculty code</label>
+                <input id="np-faculty" v-model.trim="newProgramme.faculty" placeholder="FBK"></div>
+              <button type="button" class="btn btn-primary" @click="createProgramme" :disabled="busy">Cipta program</button>
+            </div>
+            <div>
+              <h4 class="modal-section">Tambah fakulti berkongsi</h4>
+              <div class="form-field"><label for="sp-mqa">MQA reference code sedia ada</label>
+                <input id="sp-mqa" v-model.trim="shareForm.mqaCode" placeholder="MQA/FA5572"></div>
+              <div class="form-field"><label for="sp-faculty-full">Fakulti / institut baharu</label>
+                <input id="sp-faculty-full" v-model.trim="shareForm.facultyFull" placeholder="FACULTY OF ..."></div>
+              <div class="form-field"><label for="sp-faculty">Kod fakulti</label>
+                <input id="sp-faculty" v-model.trim="shareForm.faculty" placeholder="FPI"></div>
+              <p class="form-help">
+                Metadata program disalin daripada baris pemilik. Status semakan kekal milik fakulti pemilik;
+                fakulti berkongsi hanya mengemas kini salinannya sendiri.
+              </p>
+              <button type="button" class="btn btn-primary" @click="shareProgramme" :disabled="busy">Tambah fakulti</button>
+            </div>
+          </div>
+        </section>
+
         <section class="section-card">
           <div class="section-heading">
             <h3>{{ t('maintenance') }}</h3>

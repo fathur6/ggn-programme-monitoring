@@ -1306,6 +1306,132 @@ function sharePdfFolderWithDirectoryApi(sessionToken) {
   };
 }
 
+/** PPS roles may create programme rows; everyone else reads only. */
+function requirePpsEditor_(session) {
+  if (!session) throw new Error('Sesi tidak sah.');
+  if (!ppsEditorRoles_(session).length) {
+    throw new Error('Hanya peranan PPS (PJK, TDA, PPA, PP) boleh menambah program.');
+  }
+  return session;
+}
+
+function cleanProgrammeText_(value, limit) {
+  return String(value == null ? '' : value).trim().slice(0, limit || 200);
+}
+
+/**
+ * Create a brand-new programme from zero: one row in the Programme sheet plus an
+ * empty PEO/PLO tab named after the MQA code (DAF-96).
+ */
+function createProgrammeApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var nameMy = cleanProgrammeText_(input.nameMy, 200);
+  var name = cleanProgrammeText_(input.name, 200);
+  var mqaCode = cleanProgrammeText_(input.mqaCode, 60);
+  var faculty = cleanProgrammeText_(input.faculty, 24).toUpperCase();
+  var facultyFull = cleanProgrammeText_(input.facultyFull, 160);
+  var progCode = cleanProgrammeText_(input.progCode, 40);
+  var nec = cleanProgrammeText_(input.nec, 40);
+  var accreditation = cleanProgrammeText_(input.accreditation, 40);
+  var mode = cleanProgrammeText_(input.mode, 40) || 'Research';
+
+  if (!nameMy || !name || !mqaCode) throw new Error('Nama BM, nama EN dan MQA code wajib diisi.');
+  if (!faculty || !facultyFull) throw new Error('Fakulti dan kod fakulti wajib diisi.');
+
+  var ss = programmeSpreadsheet_();
+  var sheet = ss.getSheetByName('Programme');
+  if (!sheet) throw new Error('Sheet "Programme" tidak ditemui.');
+  var data = sheet.getDataRange().getValues();
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][2] || '').trim().toUpperCase() === mqaCode.toUpperCase()) {
+      throw new Error('MQA code ' + mqaCode + ' sudah wujud. Guna "Tambah fakulti berkongsi" jika fakulti lain menawarkan program yang sama.');
+    }
+  }
+  var tabName = sanitizeSheetName_(mqaCode);
+  if (!tabName) throw new Error('MQA code tidak sah untuk nama tab.');
+  if (ss.getSheetByName(tabName)) throw new Error('Tab "' + tabName + '" sudah wujud dalam workbook.');
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
+  if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
+
+  try {
+    if (programmeSpreadsheet_().getSheetByName(tabName)) throw new Error('Tab "' + tabName + '" sudah wujud.');
+    sheet.appendRow([
+      nameMy, name, mqaCode, nec, progCode, accreditation,
+      facultyFull, faculty, '', PROGRAMME_ROLE_OWNER_, '', mode
+    ]);
+    seedProgrammeTab_(ss.insertSheet(tabName));
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+
+  return { ok: true, mqaCode: mqaCode, faculty: faculty, tabName: tabName, createdBy: session.email || '' };
+}
+
+/**
+ * Add a sharing faculty for an existing MQA code: the row copies the owner's
+ * metadata and records Peranan = Berkongsi and the owning faculty (DAF-96).
+ * The partner tab is created automatically the first time that faculty opens
+ * or saves the programme (ensurePartnerCopy_).
+ */
+function shareProgrammeFacultyApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var mqaCode = cleanProgrammeText_(input.mqaCode, 60);
+  var faculty = cleanProgrammeText_(input.faculty, 24).toUpperCase();
+  var facultyFull = cleanProgrammeText_(input.facultyFull, 160);
+  if (!mqaCode || !faculty || !facultyFull) throw new Error('MQA code, fakulti dan kod fakulti wajib diisi.');
+
+  var rows = getProgrammes_().filter(function (p) {
+    return String(p.mqaCode || '').trim().toUpperCase() === mqaCode.toUpperCase();
+  });
+  if (!rows.length) throw new Error('MQA code ' + mqaCode + ' tidak ditemui dalam senarai program.');
+  var owner = rows.filter(function (row) { return row.role === PROGRAMME_ROLE_OWNER_; })[0] || rows[0];
+  var upper = function (value) { return String(value || '').trim().toUpperCase(); };
+  if (rows.some(function (row) { return upper(row.faculty) === faculty; })) {
+    throw new Error('Fakulti ' + faculty + ' sudah mempunyai program ' + mqaCode + '.');
+  }
+
+  var sheet = programmeSpreadsheet_().getSheetByName('Programme');
+  var data = sheet.getDataRange().getValues();
+  var ownerRow = null;
+  for (var i = 1; i < data.length; i++) {
+    if (upper(data[i][2]) === mqaCode.toUpperCase() && upper(data[i][7]) === upper(owner.faculty)) {
+      ownerRow = data[i].slice();
+      break;
+    }
+  }
+  if (!ownerRow) throw new Error('Baris pemilik untuk ' + mqaCode + ' tidak ditemui.');
+
+  var row = [];
+  for (var c = 0; c < 12; c++) row.push(ownerRow[c] === undefined ? '' : ownerRow[c]);
+  row[2] = String(ownerRow[2] || '').trim();   // keep the stored MQA code spelling
+  row[6] = facultyFull;
+  row[7] = faculty;
+  row[8] = 'Ya';
+  row[9] = PROGRAMME_ROLE_PARTNER_;
+  row[10] = owner.faculty;
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
+  if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
+  try {
+    sheet.appendRow(row);
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+
+  return { ok: true, mqaCode: mqaCode, faculty: faculty, ownerFaculty: owner.faculty, addedBy: session.email || '' };
+}
+
 /** Administrators: who may open cycles, edit the directory and manage admins. */
 function reviewRolesPayload_() {
   var sheet = programmeSpreadsheet_().getSheetByName(REVIEW_ROLES_SHEET_);

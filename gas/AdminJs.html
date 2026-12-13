@@ -33,9 +33,17 @@
         changeRequests: [],
         reviewPanel: ADMIN_BOOT.changeRequests || { pendingCount: 0, approvedCount: 0, rejectedCount: 0, pending: '', approved: '', rejected: '' },
         canApproveChanges: !!ADMIN_BOOT.canApproveChanges,
+        newProgramme: { nameMy: '', name: '', mqaCode: '', progCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' },
+        shareForm: { mqaCode: '', faculty: '', facultyFull: '' },
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
       computed: {
+        canAddProgramme: function () {
+          var roles = (this.review && this.review.roles) || [];
+          return roles.some(function (role) {
+            return ['PJK', 'TDA_PPS', 'PPA', 'PP'].indexOf(role) !== -1;
+          });
+        },
         userLabel: function () {
           if (!this.currentUser) return '';
           return this.currentUser.name + ' — ' + this.currentUser.faculty;
@@ -133,6 +141,43 @@
               self.error = err && err.message ? err.message : 'E-mel tidak dapat dihantar.';
             })
             .sendReviewEmailsAllApi(this.sessionToken);
+        },
+        createProgramme: function () {
+          var self = this;
+          if (this.busy) return;
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              self.notice = 'Program baharu dicipta: ' + result.mqaCode + ' (' + result.faculty + '), tab ' + result.tabName + '.';
+              self.newProgramme = { nameMy: '', name: '', mqaCode: '', progCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' };
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'Program tidak dapat dicipta.';
+            })
+            .createProgrammeApi(this.newProgramme, this.sessionToken);
+        },
+        shareProgramme: function () {
+          var self = this;
+          if (this.busy) return;
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              self.notice = 'Fakulti ' + result.faculty + ' ditambah sebagai berkongsi untuk ' + result.mqaCode +
+                ' (pemilik ' + result.ownerFaculty + '). Tab salinan dicipta apabila fakulti membuka program.';
+              self.shareForm = { mqaCode: '', faculty: '', facultyFull: '' };
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'Fakulti berkongsi tidak dapat ditambah.';
+            })
+            .shareProgrammeFacultyApi(this.shareForm, this.sessionToken);
         },
         sharePdfFolder: function () {
           var self = this;
