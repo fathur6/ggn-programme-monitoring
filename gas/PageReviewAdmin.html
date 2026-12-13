@@ -203,6 +203,9 @@
                 <input id="np-mqa" v-model.trim="newProgramme.mqaCode" placeholder="MQA/FA5572"></div>
               <div class="form-field"><label for="np-code">Programme code</label>
                 <input id="np-code" v-model.trim="newProgramme.progCode" placeholder="GB5005"></div>
+              <div class="form-field"><label for="np-register-code">Kod Daftar (register)</label>
+                <input id="np-register-code" v-model.trim="newProgramme.registerCode" placeholder="GB5005">
+                <p class="form-help">Medan super admin PPS. Kod ini dipaparkan sebagai Programme code; jika dibiarkan kosong, kod boleh diisi kemudian melalui sheet register.</p></div>
               <div class="form-field"><label for="np-nec">NEC 2020</label>
                 <input id="np-nec" v-model.trim="newProgramme.nec" placeholder="0231 - Language Acquisition"></div>
               <div class="form-field"><label for="np-accreditation">Accreditation approval date</label>
@@ -219,6 +222,9 @@
               <h4 class="modal-section">Tambah fakulti berkongsi</h4>
               <div class="form-field"><label for="sp-mqa">MQA reference code sedia ada</label>
                 <input id="sp-mqa" v-model.trim="shareForm.mqaCode" placeholder="MQA/FA5572"></div>
+              <div class="form-field"><label for="sp-register-code">Kod Daftar (register) fakulti baharu</label>
+                <input id="sp-register-code" v-model.trim="shareForm.registerCode" placeholder="GB5006">
+                <p class="form-help">Medan super admin PPS. Satu Kod Daftar untuk setiap fakulti yang menawarkan kod MQA ini.</p></div>
               <div class="form-field"><label for="sp-faculty-full">Fakulti / institut baharu</label>
                 <input id="sp-faculty-full" v-model.trim="shareForm.facultyFull" placeholder="FACULTY OF ..."></div>
               <div class="form-field"><label for="sp-faculty">Kod fakulti</label>

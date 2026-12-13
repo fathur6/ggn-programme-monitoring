@@ -1319,6 +1319,50 @@ function cleanProgrammeText_(value, limit) {
   return String(value == null ? '' : value).trim().slice(0, limit || 200);
 }
 
+/** Register reads are cached; a new code must show up immediately. */
+function clearRegisterCache_() {
+  try {
+    var cache = CacheService.getScriptCache();
+    cache.remove(REGISTER_CACHE_KEY_);
+    cache.remove(REGISTER_CACHE_KEY_ + '_all');
+  } catch (e) {}
+  REGISTER_PROGRAMMES_CACHE_ = null;
+}
+
+/**
+ * Append one row to the PPS register (ProgrammeRegister_Map). Only PPS roles
+ * reach this path, which is what makes Kod Daftar a super-admin field (DAF-96).
+ */
+function appendRegisterCode_(payload) {
+  var code = String((payload && payload.code) || '').trim().toUpperCase();
+  if (!code) return false;
+  var sheet = programmeSpreadsheet_().getSheetByName(REGISTER_TAB_);
+  if (!sheet) throw new Error('Tab "' + REGISTER_TAB_ + '" tidak ditemui dalam workbook.');
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) throw new Error('Tab "' + REGISTER_TAB_ + '" kosong.');
+  var cols = registerColumns_(values[0]);
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][cols.kod] || '').trim().toUpperCase() === code) {
+      throw new Error('Kod Daftar ' + code + ' sudah wujud dalam daftar (MQA ' +
+        (String(values[i][cols.mqa] || '').trim() || '—') + ').');
+    }
+  }
+  var row = [];
+  for (var c = 0; c < values[0].length; c++) row.push('');
+  row[cols.kod] = code;
+  if (cols.jenis !== undefined) row[cols.jenis] = 'BARU';
+  if (cols.bm !== undefined) row[cols.bm] = String(payload.nameMy || '');
+  if (cols.bi !== undefined) row[cols.bi] = String(payload.name || '');
+  if (cols.faculty !== undefined) row[cols.faculty] = String(payload.facultyFull || '');
+  if (cols.mode !== undefined) row[cols.mode] = String(payload.mode || '');
+  if (cols.nec !== undefined) row[cols.nec] = String(payload.nec || '');
+  if (cols.status !== undefined) row[cols.status] = 'AKTIF';
+  if (cols.inApp !== undefined) row[cols.inApp] = 'YA';
+  if (cols.mqa !== undefined) row[cols.mqa] = String(payload.mqaCode || '');
+  sheet.appendRow(row);
+  return true;
+}
+
 /**
  * Create a brand-new programme from zero: one row in the Programme sheet plus an
  * empty PEO/PLO tab named after the MQA code (DAF-96).
@@ -1335,6 +1379,7 @@ function createProgrammeApi(payload, sessionToken) {
   var nec = cleanProgrammeText_(input.nec, 40);
   var accreditation = cleanProgrammeText_(input.accreditation, 40);
   var mode = cleanProgrammeText_(input.mode, 40) || 'Research';
+  var registerCode = cleanProgrammeText_(input.registerCode, 40).toUpperCase();
 
   if (!nameMy || !name || !mqaCode) throw new Error('Nama BM, nama EN dan MQA code wajib diisi.');
   if (!faculty || !facultyFull) throw new Error('Fakulti dan kod fakulti wajib diisi.');
@@ -1364,13 +1409,23 @@ function createProgrammeApi(payload, sessionToken) {
       facultyFull, faculty, '', PROGRAMME_ROLE_OWNER_, '', mode
     ]);
     seedProgrammeTab_(ss.insertSheet(tabName));
+    if (registerCode) {
+      appendRegisterCode_({
+        code: registerCode, mqaCode: mqaCode, nameMy: nameMy, name: name,
+        facultyFull: facultyFull, mode: mode, nec: nec
+      });
+    }
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
   try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+  clearRegisterCache_();
 
-  return { ok: true, mqaCode: mqaCode, faculty: faculty, tabName: tabName, createdBy: session.email || '' };
+  return {
+    ok: true, mqaCode: mqaCode, faculty: faculty, tabName: tabName,
+    registerCode: registerCode, createdBy: session.email || ''
+  };
 }
 
 /**
@@ -1385,6 +1440,7 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   var mqaCode = cleanProgrammeText_(input.mqaCode, 60);
   var faculty = cleanProgrammeText_(input.faculty, 24).toUpperCase();
   var facultyFull = cleanProgrammeText_(input.facultyFull, 160);
+  var registerCode = cleanProgrammeText_(input.registerCode, 40).toUpperCase();
   if (!mqaCode || !faculty || !facultyFull) throw new Error('MQA code, fakulti dan kod fakulti wajib diisi.');
 
   var rows = getProgrammes_().filter(function (p) {
@@ -1423,13 +1479,23 @@ function shareProgrammeFacultyApi(payload, sessionToken) {
   if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
   try {
     sheet.appendRow(row);
+    if (registerCode) {
+      appendRegisterCode_({
+        code: registerCode, mqaCode: mqaCode, nameMy: row[0], name: row[1],
+        facultyFull: facultyFull, mode: row[11], nec: row[3]
+      });
+    }
     SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
   try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+  clearRegisterCache_();
 
-  return { ok: true, mqaCode: mqaCode, faculty: faculty, ownerFaculty: owner.faculty, addedBy: session.email || '' };
+  return {
+    ok: true, mqaCode: mqaCode, faculty: faculty, ownerFaculty: owner.faculty,
+    registerCode: registerCode, addedBy: session.email || ''
+  };
 }
 
 /** Administrators: who may open cycles, edit the directory and manage admins. */

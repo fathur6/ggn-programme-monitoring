@@ -25,9 +25,13 @@ const PROGRAMME_ROWS = [
   ['Sarjana Pengajian Bahasa Arab', 'Master of Arabic Language Studies', 'MQA/FA5572', '0231', 'GB5005', '5 Jun 2013', 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)', 'FBK', '', 'Pemilik', '', 'Research']
 ];
 
+const REGISTER_HEADER = ['KOD DAFTAR', 'JENIS KOD', 'KOD PASANGAN', 'NAMA PROGRAM BM', 'NAMA PROGRAM BI', 'FAKULTI', 'KAEDAH', 'KOD NEC', 'STATUS DAFTAR', 'ADA DALAM APP', 'MQA CODE (APP)', 'TINDAKAN'];
+
 function makeHarness(options) {
   const rows = (options.rows || PROGRAMME_ROWS).map(function (row) { return row.slice(); });
+  const register = (options.register || [REGISTER_HEADER]).map(function (row) { return row.slice(); });
   const appended = [];
+  const registerAppended = [];
   const inserted = [];
   const seeded = [];
   const sheet = {
@@ -37,9 +41,17 @@ function makeHarness(options) {
     },
     getDataRange: function () { return { getValues: function () { return rows.map(function (r) { return r.slice(); }); } }; }
   };
+  const registerSheet = {
+    appendRow: function (row) {
+      registerAppended.push(row);
+      register.push(row.slice());
+    },
+    getDataRange: function () { return { getValues: function () { return register.map(function (r) { return r.slice(); }); } }; }
+  };
   const ss = {
     getSheetByName: function (name) {
       if (name === 'Programme') return sheet;
+      if (name === 'ProgrammeRegister_Map') return registerSheet;
       return options.extraTabs && options.extraTabs[name] ? {} : null;
     },
     insertSheet: function (name) {
@@ -47,7 +59,10 @@ function makeHarness(options) {
       return { __tab: name };
     }
   };
-  return { rows: rows, appended: appended, inserted: inserted, seeded: seeded, ss: ss };
+  return {
+    rows: rows, appended: appended, registerAppended: registerAppended,
+    inserted: inserted, seeded: seeded, ss: ss
+  };
 }
 
 function baseOverrides(harness, roles) {
@@ -106,7 +121,7 @@ function baseOverrides(harness, roles) {
   const app = makeApp(baseOverrides(harness));
   const result = app.createProgrammeApi({
     nameMy: 'Sarjana Sains Data', name: 'Master of Data Science', mqaCode: 'MQA/FA9001',
-    progCode: 'GT9001', nec: '0611', accreditation: '1 Jan 2026', mode: 'Coursework',
+    progCode: 'GT9001', registerCode: 'gt9001', nec: '0611', accreditation: '1 Jan 2026', mode: 'Coursework',
     faculty: 'fik', facultyFull: 'FACULTY OF INFORMATICS AND COMPUTING'
   }, 'tok');
 
@@ -123,6 +138,47 @@ function baseOverrides(harness, roles) {
   assert.deepStrictEqual(harness.inserted, ['MQA/FA9001'], 'tab name follows the existing MQA code convention');
   assert.deepStrictEqual(harness.seeded, ['MQA/FA9001'], 'the tab gets the PEO/PLO headers');
   assert.strictEqual(result.mqaCode, 'MQA/FA9001');
+  assert.strictEqual(result.registerCode, 'GT9001', 'the register code is normalised to upper case');
+
+  assert.strictEqual(harness.registerAppended.length, 1, 'the register row is written');
+  const reg = harness.registerAppended[0];
+  assert.strictEqual(reg[0], 'GT9001', 'KOD DAFTAR is the supplied code');
+  assert.strictEqual(reg[1], 'BARU');
+  assert.strictEqual(reg[3], 'Sarjana Sains Data');
+  assert.strictEqual(reg[4], 'Master of Data Science');
+  assert.strictEqual(reg[5], 'FACULTY OF INFORMATICS AND COMPUTING');
+  assert.strictEqual(reg[6], 'Coursework');
+  assert.strictEqual(reg[7], '0611');
+  assert.strictEqual(reg[8], 'AKTIF');
+  assert.strictEqual(reg[9], 'YA');
+  assert.strictEqual(reg[10], 'MQA/FA9001');
+}
+
+// 4b. A duplicate Kod Daftar blocks the programme (and the register row).
+{
+  const register = [REGISTER_HEADER, ['GB5005', 'BARU', '', 'Sarjana', 'Master', 'FACULTY X', 'Research', '0231', 'AKTIF', 'YA', 'MQA/FA5572', '']];
+  const harness = makeHarness({ register: register });
+  const app = makeApp(baseOverrides(harness));
+  assert.throws(function () {
+    app.createProgrammeApi({
+      nameMy: 'Sarjana Baharu', name: 'New Master', mqaCode: 'MQA/FA9100', registerCode: 'gb5005',
+      faculty: 'FBK', facultyFull: 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)'
+    }, 'tok');
+  }, /Kod Daftar GB5005 sudah wujud/);
+  assert.strictEqual(harness.registerAppended.length, 0);
+}
+
+// 4c. Leaving Kod Daftar blank creates the programme without a register row.
+{
+  const harness = makeHarness({});
+  const app = makeApp(baseOverrides(harness));
+  const result = app.createProgrammeApi({
+    nameMy: 'Sarjana Tanpa Kod', name: 'Master Without Code', mqaCode: 'MQA/FA9200',
+    faculty: 'FBK', facultyFull: 'FACULTY OF LANGUAGES AND COMMUNICATION (FBK)'
+  }, 'tok');
+  assert.strictEqual(result.registerCode, '');
+  assert.strictEqual(harness.appended.length, 1);
+  assert.strictEqual(harness.registerAppended.length, 0, 'no register row without a code');
 }
 
 // 5. An existing tab blocks creation (no orphan row).
@@ -160,7 +216,8 @@ function baseOverrides(harness, roles) {
   const harness = makeHarness({});
   const app = makeApp(baseOverrides(harness));
   const result = app.shareProgrammeFacultyApi({
-    mqaCode: 'MQA/FA5572', faculty: 'fpi', facultyFull: 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES'
+    mqaCode: 'MQA/FA5572', faculty: 'fpi', registerCode: 'gb5010',
+    facultyFull: 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES'
   }, 'tok');
 
   assert.strictEqual(harness.appended.length, 1);
@@ -171,6 +228,12 @@ function baseOverrides(harness, roles) {
   assert.strictEqual(row[9], 'Berkongsi');
   assert.strictEqual(row[10], 'FBK', 'the owning faculty is recorded');
   assert.strictEqual(result.ownerFaculty, 'FBK');
+  assert.strictEqual(result.registerCode, 'GB5010');
+  assert.strictEqual(harness.registerAppended.length, 1, 'the sharing faculty gets its own register row');
+  const reg = harness.registerAppended[0];
+  assert.strictEqual(reg[0], 'GB5010');
+  assert.strictEqual(reg[5], 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES');
+  assert.strictEqual(reg[10], 'MQA/FA5572');
   assert.deepStrictEqual(harness.inserted, [], 'the partner tab is created lazily on first access');
 }
 

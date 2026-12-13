@@ -33,8 +33,8 @@
         changeRequests: [],
         reviewPanel: ADMIN_BOOT.changeRequests || { pendingCount: 0, approvedCount: 0, rejectedCount: 0, pending: '', approved: '', rejected: '' },
         canApproveChanges: !!ADMIN_BOOT.canApproveChanges,
-        newProgramme: { nameMy: '', name: '', mqaCode: '', progCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' },
-        shareForm: { mqaCode: '', faculty: '', facultyFull: '' },
+        newProgramme: { nameMy: '', name: '', mqaCode: '', progCode: '', registerCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' },
+        shareForm: { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' },
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
       computed: {
@@ -151,8 +151,9 @@
           google.script.run
             .withSuccessHandler(function (result) {
               self.busy = false;
-              self.notice = 'Program baharu dicipta: ' + result.mqaCode + ' (' + result.faculty + '), tab ' + result.tabName + '.';
-              self.newProgramme = { nameMy: '', name: '', mqaCode: '', progCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' };
+              self.notice = 'Program baharu dicipta: ' + result.mqaCode + ' (' + result.faculty + '), tab ' + result.tabName +
+                (result.registerCode ? ', Kod Daftar ' + result.registerCode : ', Kod Daftar belum diisi') + '.';
+              self.newProgramme = { nameMy: '', name: '', mqaCode: '', progCode: '', registerCode: '', nec: '', accreditation: '', mode: 'Research', faculty: '', facultyFull: '' };
             })
             .withFailureHandler(function (err) {
               self.busy = false;
@@ -170,8 +171,9 @@
             .withSuccessHandler(function (result) {
               self.busy = false;
               self.notice = 'Fakulti ' + result.faculty + ' ditambah sebagai berkongsi untuk ' + result.mqaCode +
-                ' (pemilik ' + result.ownerFaculty + '). Tab salinan dicipta apabila fakulti membuka program.';
-              self.shareForm = { mqaCode: '', faculty: '', facultyFull: '' };
+                ' (pemilik ' + result.ownerFaculty + ')' + (result.registerCode ? ', Kod Daftar ' + result.registerCode : '') +
+                '. Tab salinan dicipta apabila fakulti membuka program.';
+              self.shareForm = { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' };
             })
             .withFailureHandler(function (err) {
               self.busy = false;
