@@ -196,6 +196,7 @@
             <button type="button" class="btn btn-outline" @click="sendEmails('open', false)" :disabled="busy || !review.active">{{ t('email_open') }}</button>
             <button type="button" class="btn btn-outline" @click="sendEmails('reminder', false)" :disabled="busy || !review.active">{{ t('email_reminder') }}</button>
             <button type="button" class="btn btn-outline" @click="sendEmailsAll" :disabled="busy || !review.active">{{ t('email_reminder_all') }}</button>
+            <button type="button" class="btn btn-outline" @click="sharePdfFolder" :disabled="busy">{{ t('share_pdf_folder') }}</button>
           </div>
           <p v-if="backupUrl" class="text-sm" style="margin:14px 0 0">
             Backup terkini: <a :href="backupUrl" target="_blank" rel="noopener noreferrer">buka fail Excel</a>

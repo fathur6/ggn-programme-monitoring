@@ -1247,6 +1247,65 @@ function removeDirectoryAdminApi(rowIndex, sessionToken) {
   return directoryPayload_();
 }
 
+/** Every registered account: USER directory plus ADMIN, domain accounts only. */
+function registeredViewerEmails_() {
+  var seen = {};
+  var emails = [];
+  function add(entry) {
+    var email = String((entry && entry.email) || '').trim().toLowerCase();
+    if (!email || !/@unisza\.edu\.my$/.test(email) || seen[email]) return;
+    seen[email] = true;
+    emails.push(email);
+  }
+  userDirectoryEntries_().forEach(add);
+  adminDirectoryEntries_().forEach(add);
+  return emails.sort();
+}
+
+/**
+ * Give every registered account view access to the PDF folder, so the PDF links
+ * in the app and in reminder emails open for staff. Idempotent: accounts that
+ * already have access are skipped, so it can be re-run after staff changes.
+ * (Aman, 2026-12-13: the PDF folder only — the workbook stays closed.)
+ */
+function sharePdfFolderWithDirectoryApi(sessionToken) {
+  requireReviewManager_(requireLogin_(sessionToken));
+  var folder = getPdfFolder_();
+  var emails = registeredViewerEmails_();
+  if (!emails.length) throw new Error('Direktori pengguna kosong; tiada akaun untuk dikongsi.');
+
+  var existing = {};
+  try {
+    folder.getViewers().forEach(function (user) {
+      var email = String(user.getEmail() || '').trim().toLowerCase();
+      if (email) existing[email] = true;
+    });
+  } catch (err) {
+    existing = {};
+  }
+
+  var added = [];
+  var errors = [];
+  emails.forEach(function (email) {
+    if (existing[email]) return;
+    try {
+      folder.addViewer(email);
+      added.push(email);
+    } catch (err) {
+      errors.push(email + ': ' + (err && err.message ? err.message : String(err)));
+    }
+  });
+  if (added.length) SpreadsheetApp.flush();
+
+  return {
+    ok: errors.length === 0,
+    registered: emails.length,
+    already: emails.length - added.length - errors.length,
+    added: added.length,
+    errors: errors.slice(0, 10)
+  };
+}
+
 /** Administrators: who may open cycles, edit the directory and manage admins. */
 function reviewRolesPayload_() {
   var sheet = programmeSpreadsheet_().getSheetByName(REVIEW_ROLES_SHEET_);

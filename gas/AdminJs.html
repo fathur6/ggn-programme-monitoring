@@ -134,6 +134,27 @@
             })
             .sendReviewEmailsAllApi(this.sessionToken);
         },
+        sharePdfFolder: function () {
+          var self = this;
+          if (this.busy) return;
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              if (!result) { self.error = 'Folder PDF tidak dapat dikongsi.'; return; }
+              var text = 'Folder PDF dikongsi sebagai viewer: ' + result.added + ' akaun baharu';
+              if (result.already) text += ', ' + result.already + ' sudah ada akses';
+              if (result.errors && result.errors.length) text += '. Gagal: ' + result.errors.join('; ');
+              self.notice = text + '.';
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'Folder PDF tidak dapat dikongsi.';
+            })
+            .sharePdfFolderWithDirectoryApi(this.sessionToken);
+        },
         editDirectory: function (person) {
           this.dirForm = {
             rowIndex: person.rowIndex,
