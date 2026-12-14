@@ -1870,6 +1870,57 @@ function notifyShareDecision_(record, approved, note) {
 }
 
 /**
+ * Correct a register row's NEC/mode. The register is the PPS source of truth for
+ * the register listing, while the Programme row feeds the app; the two drifted
+ * for GA5001 (0500 in the register, 0800 in the app).
+ */
+function updateRegisterCodeApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var code = cleanProgrammeText_(input.code, 40).toUpperCase();
+  var nec = cleanProgrammeText_(input.nec, 40);
+  var mode = cleanProgrammeText_(input.mode, 40);
+  if (!code) throw new Error('Kod Daftar wajib diisi.');
+  if (!nec && !mode) throw new Error('Isi NEC atau mod yang hendak dibetulkan.');
+  if (nec && !/^[0-9]{4}$/.test(nec)) throw new Error('NEC mesti 4 digit (contoh 0800).');
+
+  var sheet = programmeSpreadsheet_().getSheetByName(REGISTER_TAB_);
+  if (!sheet) throw new Error('Tab "' + REGISTER_TAB_ + '" tidak ditemui.');
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) throw new Error('Tab "' + REGISTER_TAB_ + '" kosong.');
+  var cols = registerColumns_(values[0]);
+
+  var rowIndex = -1;
+  var before = null;
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][cols.kod] || '').trim().toUpperCase() === code) {
+      rowIndex = i + 1;
+      before = values[i].slice();
+      break;
+    }
+  }
+  if (rowIndex === -1) throw new Error('Kod Daftar ' + code + ' tidak ditemui dalam daftar.');
+
+  var entries = [];
+  if (nec && String(before[cols.nec] || '').trim() !== nec) {
+    sheet.getRange(rowIndex, cols.nec + 1).setValue(nec);
+    entries.push({ field: 'KOD NEC', before: String(before[cols.nec] || ''), after: nec });
+  }
+  if (mode && cols.mode !== undefined && String(before[cols.mode] || '').trim().toUpperCase() !== mode.toUpperCase()) {
+    sheet.getRange(rowIndex, cols.mode + 1).setValue(mode);
+    entries.push({ field: 'KAEDAH', before: String(before[cols.mode] || ''), after: mode });
+  }
+  if (!entries.length) throw new Error('Tiada perubahan: nilai itu sudah sama.');
+  SpreadsheetApp.flush();
+  clearRegisterCache_();
+  auditProgramme_(session, 'update-register', String(before[cols.mqa] || '').trim(),
+    String(before[cols.faculty] || '').trim(), entries, 'Register correction ' + code,
+    String(input.note || '').trim());
+
+  return { ok: true, code: code, changed: entries };
+}
+
+/**
  * Delete one or more register codes that are not used by any app programme, so
  * PPS can register them again from zero (DAF-102). Codes still mapped to a
  * Programme row are refused: remove the programme row first.

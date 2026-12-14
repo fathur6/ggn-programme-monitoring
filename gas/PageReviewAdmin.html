@@ -370,6 +370,16 @@
                 </p>
               </div>
               <button type="button" class="btn btn-outline" @click="removeRegisterCodesNow" :disabled="busy">Buang kod daftar</button>
+
+              <div class="form-field" style="margin-top:18px">
+                <label for="fix-register-code">Betulkan NEC kod daftar</label>
+                <div style="display:flex;gap:10px;flex-wrap:wrap">
+                  <input id="fix-register-code" v-model.trim="registerFix.code" placeholder="GA5001" style="flex:1 1 140px">
+                  <input id="fix-register-nec" v-model.trim="registerFix.nec" placeholder="0800" style="flex:1 1 100px">
+                </div>
+                <p class="form-help">Kemas kini lajur KOD NEC dalam daftar supaya sepadan dengan baris program. Perubahan direkodkan dalam audit.</p>
+              </div>
+              <button type="button" class="btn btn-outline" @click="fixRegisterNec" :disabled="busy">Betulkan NEC</button>
             </div>
           </div>
         </section>

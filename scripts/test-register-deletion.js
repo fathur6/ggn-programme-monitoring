@@ -25,6 +25,9 @@ function makeApp(options) {
 
   const registerSheet = {
     deleteRow: function (rowIndex) { register.splice(rowIndex - 1, 1); },
+    getRange: function (row, column) {
+      return { setValue: function (value) { if (register[row - 1]) register[row - 1][column - 1] = value; } };
+    },
     getDataRange: function () { return { getValues: function () { return register.map(function (r) { return r.slice(); }); } }; }
   };
   const programmeSheet = {
@@ -115,6 +118,25 @@ const PROGRAMMES = [
   assert.ok(/removeRegisterCodeApi/.test(js), 'the client calls the API');
   assert.ok(/Buang kod daftar/.test(page), 'the button exists');
   assert.ok(/Not in app/.test(page) || /belum ada dalam app/.test(page), 'the helper text explains the scope');
+}
+
+// 6. A register NEC can be corrected, and the change is validated.
+{
+  const h = makeApp({ register: REGISTER, programmes: PROGRAMMES, session: session });
+  const result = h.app.updateRegisterCodeApi({ code: 'ga6001', nec: '0800' }, 'tok');
+  assert.strictEqual(result.code, 'GA6001');
+  assert.strictEqual(h.register[1][7], '0800', 'KOD NEC is updated');
+  assert.strictEqual(JSON.stringify(result.changed[0].before), JSON.stringify('0500'));
+
+  const h2 = makeApp({ register: REGISTER, programmes: PROGRAMMES, session: session });
+  assert.throws(function () {
+    h2.app.updateRegisterCodeApi({ code: 'GA6001', nec: '800' }, 'tok');
+  }, /NEC mesti 4 digit/);
+
+  const h3 = makeApp({ register: REGISTER, programmes: PROGRAMMES, session: session });
+  assert.throws(function () {
+    h3.app.updateRegisterCodeApi({ code: 'GA6001', nec: '0500' }, 'tok');
+  }, /Tiada perubahan/);
 }
 
 console.log('register deletion contract: OK');

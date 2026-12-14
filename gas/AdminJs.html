@@ -37,6 +37,7 @@
         shareForm: { mqaCode: '', registerCode: '', faculty: '', facultyFull: '' },
         removeFaculty: '',
         removeRegisterCodes: '',
+        registerFix: { code: '', nec: '' },
         shareReqList: [],
         auditLog: [],
         facultyOptions: ADMIN_BOOT.facultyOptions || [],
@@ -274,6 +275,28 @@
         },
         closeShareDecisionForce: function () {
           this.shareDecision = { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null };
+        },
+        fixRegisterNec: function () {
+          var self = this;
+          if (this.busy) return;
+          var code = String(this.registerFix.code || '').trim();
+          var nec = String(this.registerFix.nec || '').trim();
+          if (!code || !nec) { this.error = 'Isi Kod Daftar dan NEC 4 digit.'; return; }
+          this.busy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (result) {
+              self.busy = false;
+              self.notice = 'Kod ' + result.code + ' dikemas kini: ' +
+                result.changed.map(function (row) { return row.field + ' ' + (row.before || '—') + ' → ' + row.after; }).join(', ') + '.';
+              self.registerFix = { code: '', nec: '' };
+            })
+            .withFailureHandler(function (err) {
+              self.busy = false;
+              self.error = err && err.message ? err.message : 'NEC tidak dapat dikemas kini.';
+            })
+            .updateRegisterCodeApi({ code: code, nec: nec }, this.sessionToken);
         },
         removeRegisterCodesNow: function () {
           var self = this;
