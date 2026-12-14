@@ -43,6 +43,12 @@ const ctx = {
   assert.ok(url.indexOf('faculty=FPV') > -1, 'the faculty is included: ' + url);
 }
 
+// 1b. The requested register code travels with the link.
+{
+  const url = options.methods.regDetailUrl.call(ctx, { mqa: 'MQA/FA5594', facultyCode: 'FPV', kod: 'GA5002' });
+  assert.ok(url.indexOf('code=GA5002') > -1, 'the code is included: ' + url);
+}
+
 // 2. A row without a faculty code falls back to its faculty name.
 {
   const url = options.methods.regDetailUrl.call(ctx, { mqa: 'MQA/FA5594', faculty: 'FPV' });

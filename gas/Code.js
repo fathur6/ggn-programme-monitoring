@@ -320,7 +320,8 @@ function doGet(e) {
     if (page === 'detail') {
       var mqaCode = String(params.mqaCode || '').trim();
       if (mqaCode) {
-        return renderProgrammeDetailPage_(session, mqaCode, String(params.faculty || '').trim());
+        return renderProgrammeDetailPage_(session, mqaCode, String(params.faculty || '').trim(),
+          String(params.code || '').trim());
       }
     }
     return renderProgrammeListPage_(session);
@@ -377,7 +378,7 @@ function renderRegisterPage_(session, mqaCode) {
   });
 }
 
-function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
+function renderProgrammeDetailPage_(session, mqaCode, facultyHint, requestedCode) {
   var programme = resolveProgrammeForRead_(mqaCode, facultyHint);
   if (!programme) {
     return renderAccessPage_({
@@ -395,6 +396,13 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
   var facultyFallback = requestedFaculty &&
     String(programme.faculty || '').trim().toUpperCase() !== requestedFaculty.toUpperCase()
     ? { requested: requestedFaculty, shown: programme.faculty, shownFull: programme.facultyFull }
+    : null;
+  // One MQA code + faculty pair holds one programme tab. Several register codes
+  // can point at it, so say which code is actually being shown.
+  var currentCode = String(registerCodeForProgramme_(programme) || '').trim();
+  var codeMismatch = requestedCode && currentCode &&
+    String(requestedCode).trim().toUpperCase() !== currentCode.toUpperCase()
+    ? { requested: String(requestedCode).trim().toUpperCase(), shown: currentCode }
     : null;
   return renderPage_('PageProgrammeDetail', APP_SHORT_NAME_ + ' — ' + programme.name, {
     page: 'detail',
@@ -418,6 +426,7 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
       canEdit: canEditProgramme_(programme, session.user),
       canApprove: canApproveChanges_(session.user),
       facultyFallback: facultyFallback,
+      codeMismatch: codeMismatch,
       sessionFaculty: /^ADMIN$/i.test(String(session.user.faculty || '')) ? '' : String(session.user.faculty || ''),
       sessionFacultyFull: /^ADMIN$/i.test(String(session.user.faculty || '')) ? '' : (facultyFullFor_(session.user.faculty) || String(session.user.faculty || '')),
       accreditation: programme.accreditation || '',

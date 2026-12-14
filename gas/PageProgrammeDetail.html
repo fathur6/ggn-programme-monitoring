@@ -22,6 +22,11 @@
           </div>
         </div>
 
+        <div v-if="detail.codeMismatch" class="alert alert-warn">
+          Kod daftar <strong>{{ detail.codeMismatch.requested }}</strong> berkongsi program yang sama dengan
+          <strong>{{ detail.codeMismatch.shown }}</strong> (satu MQA code + satu fakulti = satu tab program).
+          Jika kod itu program berasingan, ia memerlukan MQA reference code tersendiri.
+        </div>
         <div v-if="detail.facultyFallback" class="alert alert-warn">
           Pautan ini meminta baris <strong>{{ detail.facultyFallback.requested }}</strong>, tetapi tiada baris fakulti itu
           dalam sheet Programme. Halaman ini memaparkan pemilik kod, <strong>{{ detail.facultyFallback.shown }}</strong>.

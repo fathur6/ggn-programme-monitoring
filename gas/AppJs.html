@@ -926,6 +926,9 @@
           var faculty = (row && (row.facultyCode || row.faculty)) || '';
           var url = this.baseUrl + '?page=detail&mqaCode=' + encodeURIComponent(mqa);
           if (faculty) url += '&faculty=' + encodeURIComponent(faculty);
+          // Several register codes can share one programme tab; the code lets the
+          // page say which code is actually being shown.
+          if (row && row.kod) url += '&code=' + encodeURIComponent(row.kod);
           return url;
         },
         regExportCsv: function () {
