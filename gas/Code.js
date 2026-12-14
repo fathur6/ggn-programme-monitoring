@@ -389,6 +389,13 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
   }
 
   var detail = getProgrammeDetailFor_(programme);
+  // A link may name a faculty whose Programme row does not exist (legacy data).
+  // The page still opens the owner row, but the mismatch must be visible.
+  var requestedFaculty = String(facultyHint || '').trim();
+  var facultyFallback = requestedFaculty &&
+    String(programme.faculty || '').trim().toUpperCase() !== requestedFaculty.toUpperCase()
+    ? { requested: requestedFaculty, shown: programme.faculty, shownFull: programme.facultyFull }
+    : null;
   return renderPage_('PageProgrammeDetail', APP_SHORT_NAME_ + ' — ' + programme.name, {
     page: 'detail',
     user: session.user,
@@ -410,6 +417,7 @@ function renderProgrammeDetailPage_(session, mqaCode, facultyHint) {
       mode: programme.mode || 'Research',
       canEdit: canEditProgramme_(programme, session.user),
       canApprove: canApproveChanges_(session.user),
+      facultyFallback: facultyFallback,
       sessionFaculty: /^ADMIN$/i.test(String(session.user.faculty || '')) ? '' : String(session.user.faculty || ''),
       sessionFacultyFull: /^ADMIN$/i.test(String(session.user.faculty || '')) ? '' : (facultyFullFor_(session.user.faculty) || String(session.user.faculty || '')),
       accreditation: programme.accreditation || '',

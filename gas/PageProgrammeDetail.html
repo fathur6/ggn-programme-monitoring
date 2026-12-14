@@ -22,6 +22,11 @@
           </div>
         </div>
 
+        <div v-if="detail.facultyFallback" class="alert alert-warn">
+          Pautan ini meminta baris <strong>{{ detail.facultyFallback.requested }}</strong>, tetapi tiada baris fakulti itu
+          dalam sheet Programme. Halaman ini memaparkan pemilik kod, <strong>{{ detail.facultyFallback.shown }}</strong>.
+          Gunakan <em>Programme intake → Tambah fakulti berkongsi</em> untuk menambah baris tersebut.
+        </div>
         <div v-if="detailError" class="alert alert-error">{{ detailError }}</div>
         <div v-if="notice" class="alert alert-success">{{ notice }}</div>
         <div v-if="pdfStale" class="alert alert-warn" role="status">

@@ -921,7 +921,12 @@
         regDetailUrl: function (row) {
           var mqa = (row && row.mqa) || (this.programme && this.programme.mqaCode) || '';
           if (!mqa) return this.listUrl;
-          return this.baseUrl + '?page=detail&mqaCode=' + encodeURIComponent(mqa);
+          // One MQA code can be offered by several faculties; without the faculty
+          // the detail page resolves the owner row instead of this code's row.
+          var faculty = (row && (row.facultyCode || row.faculty)) || '';
+          var url = this.baseUrl + '?page=detail&mqaCode=' + encodeURIComponent(mqa);
+          if (faculty) url += '&faculty=' + encodeURIComponent(faculty);
+          return url;
         },
         regExportCsv: function () {
           var head = ['Kod', 'Nama BM', 'Nama BI', 'MQA', 'NEC', 'Fakulti', 'Kaedah', 'Status', 'Tindakan'];
