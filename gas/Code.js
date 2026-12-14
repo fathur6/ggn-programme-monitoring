@@ -1870,6 +1870,84 @@ function notifyShareDecision_(record, approved, note) {
 }
 
 /**
+ * Delete one or more register codes that are not used by any app programme, so
+ * PPS can register them again from zero (DAF-102). Codes still mapped to a
+ * Programme row are refused: remove the programme row first.
+ */
+function removeRegisterCodeApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var raw = String(input.codes || input.code || '').toUpperCase();
+  var codes = raw.split(/[\s,;]+/).map(function (value) { return value.trim(); })
+    .filter(function (value) { return !!value; });
+  if (!codes.length) throw new Error('Masukkan sekurang-kurangnya satu Kod Daftar.');
+
+  var inApp = {};
+  getProgrammes_().forEach(function (programme) {
+    var code = String(registerCodeForProgramme_(programme) || '').trim().toUpperCase();
+    if (code) inApp[code] = programme.mqaCode;
+  });
+
+  var sheet = programmeSpreadsheet_().getSheetByName(REGISTER_TAB_);
+  if (!sheet) throw new Error('Tab "' + REGISTER_TAB_ + '" tidak ditemui.');
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) throw new Error('Tab "' + REGISTER_TAB_ + '" kosong.');
+  var cols = registerColumns_(values[0]);
+  var upper = function (value) { return String(value || '').trim().toUpperCase(); };
+
+  var plan = [];
+  var skipped = [];
+  codes.forEach(function (code) {
+    if (inApp[code]) {
+      skipped.push(code + ' masih digunakan oleh program ' + inApp[code]);
+      return;
+    }
+    for (var i = 1; i < values.length; i++) {
+      if (upper(values[i][cols.kod]) !== code) continue;
+      plan.push({
+        code: code,
+        row: i + 1,
+        mqa: String(values[i][cols.mqa] || '').trim(),
+        faculty: String(values[i][cols.faculty] || '').trim(),
+        nameMy: String(values[i][cols.bm] || '').trim(),
+        name: String(values[i][cols.bi] || '').trim()
+      });
+      return;
+    }
+    skipped.push(code + ' tidak ditemui dalam daftar');
+  });
+  if (!plan.length) throw new Error(skipped.join('; ') || 'Tiada kod untuk dibuang.');
+
+  var lock = LockService.getScriptLock();
+  var locked = false;
+  try { locked = lock.tryLock(15000); } catch (e) { locked = false; }
+  if (!locked) throw new Error('Sistem sibuk. Cuba lagi sebentar.');
+  try {
+    // Delete from the bottom up, but keep the reported order as entered.
+    plan.slice().sort(function (left, right) { return right.row - left.row; }).forEach(function (item) {
+      sheet.deleteRow(item.row);
+    });
+    plan.forEach(function (item) {
+      auditProgramme_(session, 'delete-register', item.mqa, item.faculty, [
+        { field: '(register row)', before: item.code + ' | ' + item.nameMy + ' | ' + item.name, after: '' }
+      ], 'Register cleanup', 'Register code deleted so it can be re-created');
+    });
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  clearRegisterCache_();
+  try { CacheService.getScriptCache().remove('ref-maps-v1'); } catch (e) {}
+
+  return {
+    ok: true,
+    removed: plan.map(function (item) { return item.code; }),
+    skipped: skipped,
+    removedBy: session.email || ''
+  };
+}
+
+/**
  * Remove one faculty row for an MQA code, for mistakes made during intake.
  * Refuses to remove the last row of a code so a programme cannot disappear
  * without the normal deletion request (DAF-96).

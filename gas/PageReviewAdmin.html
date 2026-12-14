@@ -360,6 +360,16 @@
                 <p class="form-help">Menggunakan MQA code di atas. Baris terakhir bagi satu kod tidak boleh dibuang.</p>
               </div>
               <button type="button" class="btn btn-outline" @click="removeProgrammeFaculty" :disabled="busy">Buang baris fakulti</button>
+
+              <div class="form-field" style="margin-top:18px">
+                <label for="rm-register">Buang kod daftar (belum ada dalam app)</label>
+                <input id="rm-register" v-model.trim="removeRegisterCodes" placeholder="GA6001, GA6002">
+                <p class="form-help">
+                  Untuk kod “Not in app” yang hendak didaftarkan semula dari zero. Kod yang masih dipautkan kepada
+                  program dalam app akan ditolak — buang baris program itu dahulu.
+                </p>
+              </div>
+              <button type="button" class="btn btn-outline" @click="removeRegisterCodesNow" :disabled="busy">Buang kod daftar</button>
             </div>
           </div>
         </section>
