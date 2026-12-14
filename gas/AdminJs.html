@@ -38,6 +38,10 @@
         removeFaculty: '',
         removeRegisterCodes: '',
         registerFix: { code: '', nec: '' },
+        emailTemplates: { fields: [], langs: {} },
+        emailLang: 'ms',
+        emailDraft: {},
+        emailTplBusy: false,
         shareReqList: [],
         auditLog: [],
         facultyOptions: ADMIN_BOOT.facultyOptions || [],
@@ -225,6 +229,68 @@
               self.error = err && err.message ? err.message : 'Fakulti berkongsi tidak dapat ditambah.';
             })
             .shareProgrammeFacultyApi(this.shareForm, this.sessionToken);
+        },
+        loadEmailTemplates: function () {
+          var self = this;
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              self.emailTemplates = payload || { fields: [], langs: {} };
+              self.resetEmailDraft();
+            })
+            .withFailureHandler(function () { /* template editor stays empty */ })
+            .getEmailTemplatesApi(this.sessionToken);
+        },
+        resetEmailDraft: function () {
+          var lang = this.emailLang;
+          var set = (this.emailTemplates.langs || {})[lang] || { values: {} };
+          var draft = {};
+          (this.emailTemplates.fields || []).forEach(function (field) {
+            draft[field.key] = set.values && set.values[field.key] != null ? set.values[field.key] : '';
+          });
+          this.emailDraft = draft;
+        },
+        switchEmailLang: function (lang) {
+          this.emailLang = lang;
+          this.resetEmailDraft();
+        },
+        saveEmailTemplate: function () {
+          var self = this;
+          if (this.emailTplBusy) return;
+          this.emailTplBusy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              self.emailTplBusy = false;
+              self.emailTemplates = payload || self.emailTemplates;
+              self.resetEmailDraft();
+              self.notice = 'Templat e-mel (' + self.emailLang.toUpperCase() + ') disimpan.';
+            })
+            .withFailureHandler(function (err) {
+              self.emailTplBusy = false;
+              self.error = err && err.message ? err.message : 'Templat e-mel tidak dapat disimpan.';
+            })
+            .saveEmailTemplateApi({ lang: this.emailLang, values: this.emailDraft }, this.sessionToken);
+        },
+        resetEmailTemplate: function () {
+          var self = this;
+          if (this.emailTplBusy) return;
+          if (!window.confirm('Kembalikan templat ' + this.emailLang.toUpperCase() + ' kepada teks asal?')) return;
+          this.emailTplBusy = true;
+          this.error = null;
+          this.notice = null;
+          google.script.run
+            .withSuccessHandler(function (payload) {
+              self.emailTplBusy = false;
+              self.emailTemplates = payload || self.emailTemplates;
+              self.resetEmailDraft();
+              self.notice = 'Templat e-mel (' + self.emailLang.toUpperCase() + ') dikembalikan kepada teks asal.';
+            })
+            .withFailureHandler(function (err) {
+              self.emailTplBusy = false;
+              self.error = err && err.message ? err.message : 'Templat e-mel tidak dapat ditetapkan semula.';
+            })
+            .resetEmailTemplateApi({ lang: self.emailLang }, this.sessionToken);
         },
         loadAuditLog: function () {
           var self = this;
@@ -533,6 +599,7 @@
       mounted: function () {
         this.loadShareRequests();
         this.loadAuditLog();
+        this.loadEmailTemplates();
         this.loadChangeRequests();
         var self = this;
         window.addEventListener('change-decided', function (event) {

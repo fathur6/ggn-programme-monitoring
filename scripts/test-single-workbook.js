@@ -312,9 +312,11 @@ assert(/if \(next === REVIEW_STATE_CLOSED_\) \{[\s\S]*?syncReviewBackup_\(\)/.te
   'Closing a cycle must refresh the mirror');
 assert(source.indexOf('function sendReviewEmails_') !== -1, 'Email sender must exist');
 assert(/GmailApp\.sendEmail\(to, subject/.test(source), 'Emails must go through GmailApp');
-assert(/days < 0 \|\| days > 5/.test(source), 'Reminders only inside the five-day window');
-assert(source.indexOf('function maybeSendReviewReminder_') !== -1, 'Lazy reminder must exist');
-assert(/maybeSendReviewReminder_\(session\.user\);/.test(source), 'Reminder check must run on page load');
+// DAF-105: reminders are no longer fired automatically on page load; PPS sends
+// them from the Maintenance buttons using the editable template copy.
+assert(source.indexOf('maybeSendReviewReminder_') === -1,
+  'the automatic page-load reminder must stay removed');
+assert(/sendReviewEmailsAllApi/.test(source), 'the manual send-all action must remain');
 
 // 13. Detail sections are accordions, open by default.
 const detailMarkup2 = fs.readFileSync('gas/PageProgrammeDetail.html', 'utf8');

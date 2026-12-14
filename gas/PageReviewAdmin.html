@@ -384,6 +384,36 @@
           </div>
         </section>
 
+        <section v-if="canAddProgramme" class="section-card">
+          <div class="section-heading">
+            <h3>Email notification templates</h3>
+            <div class="section-heading-actions">
+              <button type="button" class="btn btn-outline btn-sm" :class="{ 'active': emailLang === 'ms' }" @click="switchEmailLang('ms')">BM</button>
+              <button type="button" class="btn btn-outline btn-sm" :class="{ 'active': emailLang === 'en' }" @click="switchEmailLang('en')">EN</button>
+              <button type="button" class="btn btn-outline btn-sm" :class="{ 'active': emailLang === 'ar' }" @click="switchEmailLang('ar')">AR</button>
+            </div>
+          </div>
+          <p class="text-sm text-muted" style="margin:0 0 14px">
+            Sunting teks e-mel pemberitahuan sesi semakan (dibuka &amp; peringatan) bagi setiap bahasa.
+            Placeholder: <code>{name}</code>, <code>{cutoff}</code>, <code>{date}</code>.
+            E-mel <strong>tidak dihantar secara automatik</strong>; PPS menghantannya melalui butang di Maintenance.
+          </p>
+          <div class="form-grid">
+            <div class="form-field" v-for="field in emailTemplates.fields" :key="field.key">
+              <label :for="'tpl-' + field.key">{{ field.label }}</label>
+              <input v-if="field.key.indexOf('subject') === 0" :id="'tpl-' + field.key"
+                v-model="emailDraft[field.key]" type="text" :disabled="emailTplBusy">
+              <textarea v-else :id="'tpl-' + field.key" v-model="emailDraft[field.key]" rows="2" :disabled="emailTplBusy"></textarea>
+            </div>
+          </div>
+          <div class="modal-actions" style="justify-content:flex-start">
+            <button type="button" class="btn btn-primary" @click="saveEmailTemplate" :disabled="emailTplBusy">
+              {{ emailTplBusy ? 'Menyimpan…' : 'Simpan templat' }}
+            </button>
+            <button type="button" class="btn btn-outline" @click="resetEmailTemplate" :disabled="emailTplBusy">Teks asal</button>
+          </div>
+        </section>
+
         <section class="section-card">
           <div class="section-heading">
             <h3>{{ t('maintenance') }}</h3>

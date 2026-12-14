@@ -225,7 +225,6 @@ function doGet(e) {
     return renderAccessPage_(session);
   }
 
-  maybeSendReviewReminder_(session.user);
 
   try {
     if (String(params.setup || '') === 'sharedrole') {
@@ -1087,6 +1086,149 @@ var REVIEW_EMAIL_COPY_ = {
   }
 };
 
+/* ── Editable email notification templates ─────────────────────────────── */
+
+var EMAIL_TEMPLATE_SHEET_ = 'EmailTemplates';
+var EMAIL_TEMPLATE_HEADERS_ = ['Lang', 'Field', 'Value'];
+var EMAIL_TEMPLATE_LANGS_ = ['ms', 'en', 'ar'];
+var EMAIL_TEMPLATE_FIELDS_ = [
+  { key: 'subjectOpen', label: 'Subject — cycle opened' },
+  { key: 'subjectReminder', label: 'Subject — reminder' },
+  { key: 'greeting', label: 'Greeting ({name})' },
+  { key: 'openLine', label: 'Opening line ({cutoff})' },
+  { key: 'reminderLine', label: 'Reminder line ({date})' },
+  { key: 'faculty', label: 'Label: faculty' },
+  { key: 'updated', label: 'Label: updated' },
+  { key: 'outstanding', label: 'Label: outstanding' },
+  { key: 'link', label: 'Label: link' },
+  { key: 'closing', label: 'Closing' },
+  { key: 'signature', label: 'Signature' }
+];
+
+function emailTemplateDefaults_(lang) {
+  return REVIEW_EMAIL_COPY_[lang] || REVIEW_EMAIL_COPY_.en;
+}
+
+function emailTemplateSheet_() {
+  var ss = programmeSpreadsheet_();
+  var sheet = ss.getSheetByName(EMAIL_TEMPLATE_SHEET_);
+  if (!sheet) {
+    sheet = ss.insertSheet(EMAIL_TEMPLATE_SHEET_);
+    sheet.getRange(1, 1, 1, EMAIL_TEMPLATE_HEADERS_.length).setValues([EMAIL_TEMPLATE_HEADERS_]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function emailTemplateOverrides_() {
+  try {
+    var sheet = programmeSpreadsheet_().getSheetByName(EMAIL_TEMPLATE_SHEET_);
+    if (!sheet) return {};
+    var data = sheet.getDataRange().getValues();
+    if (data.length < 2) return {};
+    var header = data[0].map(function (value) { return String(value).trim(); });
+    var langCol = header.indexOf('Lang');
+    var fieldCol = header.indexOf('Field');
+    var valueCol = header.indexOf('Value');
+    if (langCol < 0 || fieldCol < 0 || valueCol < 0) return {};
+    var out = {};
+    for (var i = 1; i < data.length; i++) {
+      var lang = String(data[i][langCol] || '').trim();
+      var field = String(data[i][fieldCol] || '').trim();
+      var value = String(data[i][valueCol] == null ? '' : data[i][valueCol]);
+      if (!lang || !field || !value) continue;
+      if (!out[lang]) out[lang] = {};
+      out[lang][field] = value;
+    }
+    return out;
+  } catch (err) {
+    return {};
+  }
+}
+
+/** Effective copy for one language: defaults from code, overridden by the sheet. */
+function emailTemplateCopy_(lang, overrides) {
+  var code = EMAIL_TEMPLATE_LANGS_.indexOf(lang) === -1 ? 'en' : lang;
+  var base = {};
+  var defaults = emailTemplateDefaults_(code);
+  Object.keys(defaults).forEach(function (key) { base[key] = defaults[key]; });
+  var map = (overrides || emailTemplateOverrides_())[code] || {};
+  Object.keys(map).forEach(function (key) {
+    if (String(map[key] == null ? '' : map[key]).trim() !== '') base[key] = String(map[key]);
+  });
+  return base;
+}
+
+function emailTemplatesPayload_() {
+  var overrides = emailTemplateOverrides_();
+  var langs = {};
+  EMAIL_TEMPLATE_LANGS_.forEach(function (lang) {
+    langs[lang] = {
+      values: emailTemplateCopy_(lang, overrides),
+      defaults: emailTemplateDefaults_(lang)
+    };
+  });
+  return { fields: EMAIL_TEMPLATE_FIELDS_, langs: langs };
+}
+
+function getEmailTemplatesApi(sessionToken) {
+  requirePpsEditor_(requireLogin_(sessionToken));
+  return emailTemplatesPayload_();
+}
+
+/** Save one language's template. Empty values fall back to the code default. */
+function saveEmailTemplateApi(payload, sessionToken) {
+  var session = requirePpsEditor_(requireLogin_(sessionToken));
+  var input = payload || {};
+  var lang = String(input.lang || '').trim();
+  if (EMAIL_TEMPLATE_LANGS_.indexOf(lang) === -1) throw new Error('Bahasa templat tidak sah.');
+  var values = input.values || {};
+  var defaults = emailTemplateDefaults_(lang);
+
+  var sheet = emailTemplateSheet_();
+  var data = sheet.getDataRange().getValues();
+  var langCol = data[0].map(function (value) { return String(value).trim(); }).indexOf('Lang');
+
+  // Replace only this language's rows, oldest rows last so indices stay valid.
+  for (var i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][langCol] || '').trim() === lang) sheet.deleteRow(i + 1);
+  }
+  var rows = [];
+  EMAIL_TEMPLATE_FIELDS_.forEach(function (field) {
+    var raw = values[field.key];
+    if (raw === undefined || raw === null) return;
+    var text = String(raw).trim();
+    // Store only real overrides; an empty value means "use the default".
+    if (!text || text === String(defaults[field.key] == null ? '' : defaults[field.key])) {
+      if (text === '') rows.push([lang, field.key, '']);
+      return;
+    }
+    rows.push([lang, field.key, text]);
+  });
+  if (rows.length) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, EMAIL_TEMPLATE_HEADERS_.length).setValues(rows);
+  }
+  SpreadsheetApp.flush();
+  return emailTemplatesPayload_();
+}
+
+/** Put a language back to the built-in copy. */
+function resetEmailTemplateApi(payload, sessionToken) {
+  requirePpsEditor_(requireLogin_(sessionToken));
+  var lang = String((payload && payload.lang) || '').trim();
+  if (EMAIL_TEMPLATE_LANGS_.indexOf(lang) === -1) throw new Error('Bahasa templat tidak sah.');
+  var sheet = programmeSpreadsheet_().getSheetByName(EMAIL_TEMPLATE_SHEET_);
+  if (sheet) {
+    var data = sheet.getDataRange().getValues();
+    var langCol = data[0].map(function (value) { return String(value).trim(); }).indexOf('Lang');
+    for (var i = data.length - 1; i >= 1; i--) {
+      if (String(data[i][langCol] || '').trim() === lang) sheet.deleteRow(i + 1);
+    }
+    SpreadsheetApp.flush();
+  }
+  return emailTemplatesPayload_();
+}
+
 function sendReviewEmails_(kind, dryRun, session, limit, includeComplete) {
   var period = activeReviewPeriod_();
   if (!period) throw new Error('Tiada sesi semakan yang dibuka.');
@@ -1134,7 +1276,7 @@ function sendReviewEmails_(kind, dryRun, session, limit, includeComplete) {
 
     var to = dryRun ? session.email : contact.email;
     var lang = normaliseLang_(userLanguageFor_(contact.email));
-    var copy = REVIEW_EMAIL_COPY_[lang] || REVIEW_EMAIL_COPY_.en;
+    var copy = emailTemplateCopy_(lang);
     var subject = (kind === 'reminder' ? copy.subjectReminder : copy.subjectOpen) + ' — ' + cutoff;
     var lines = [
       copy.greeting.replace('{name}', contact.name || ''),
@@ -1182,31 +1324,6 @@ function sendReviewEmailsApi(kind, dryRun, sessionToken) {
 function sendReviewEmailsAllApi(sessionToken) {
   var session = requireReviewManager_(requireLogin_(sessionToken));
   return sendReviewEmails_('reminder', false, session, null, true);
-}
-
-/**
- * Lazy reminder: runs when someone opens the app, so it needs no trigger
- * permission. Sends at most once per day and only inside the last five days of
- * the open cycle.
- */
-function maybeSendReviewReminder_(session) {
-  try {
-    var period = activeReviewPeriod_();
-    if (!period || !period.ClosesAt) return;
-    var closes = new Date(period.ClosesAt);
-    if (isNaN(closes.getTime())) return;
-    var days = Math.ceil((closes.getTime() - new Date().getTime()) / 86400000);
-    if (days < 0 || days > 5) return;
-
-    var last = period.ReminderSentAt ? new Date(period.ReminderSentAt) : null;
-    if (last && !isNaN(last.getTime())) {
-      var today = Utilities.formatDate(new Date(), TIME_ZONE_, 'yyyy-MM-dd');
-      if (Utilities.formatDate(last, TIME_ZONE_, 'yyyy-MM-dd') === today) return;
-    }
-    sendReviewEmails_('reminder', false, session || { email: '', name: '' });
-  } catch (err) {
-    console.error('Review reminder failed: ' + (err && err.message ? err.message : err));
-  }
 }
 
 /** USER sheet rows for the admin console (no auth check inside). */
