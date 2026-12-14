@@ -91,6 +91,12 @@ const vm = require('vm');
   ctx.shareForm.mqaCode = 'MQA/NOPE';
   assert.strictEqual(options.computed.shareProgrammeMatch.call(ctx), null, 'an unknown code has no match');
 
+  const label = options.methods.facultyOptionLabel;
+  assert.strictEqual(label({ code: 'FUHA', full: 'FACULTY OF LAW AND INTERNATIONAL RELATIONS (FUHA)' }),
+    'FACULTY OF LAW AND INTERNATIONAL RELATIONS (FUHA)', 'no duplicated code suffix');
+  assert.strictEqual(label({ code: 'FPI', full: 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES' }),
+    'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)', 'the code is appended when missing');
+
   options.methods.onShareFacultyChange.call(ctx);
   assert.strictEqual(ctx.shareForm.facultyFull, 'FACULTY OF ISLAMIC CONTEMPORARY STUDIES (FPI)',
     'choosing the faculty fills its name');

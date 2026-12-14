@@ -335,7 +335,7 @@
                 <select id="sp-faculty" v-model="shareForm.faculty" @change="onShareFacultyChange">
                   <option value="" disabled>Pilih fakulti / institut…</option>
                   <option v-for="option in facultyOptions" :key="option.code" :value="option.code">
-                    {{ option.full }} ({{ option.code }})
+                    {{ facultyOptionLabel(option) }}
                   </option>
                 </select>
               </div>
@@ -354,7 +354,7 @@
                 <select id="rm-faculty" v-model="removeFaculty">
                   <option value="" disabled>Pilih fakulti / institut…</option>
                   <option v-for="option in facultyOptions" :key="option.code" :value="option.code">
-                    {{ option.full }} ({{ option.code }})
+                    {{ facultyOptionLabel(option) }}
                   </option>
                 </select>
                 <p class="form-help">Menggunakan MQA code di atas. Baris terakhir bagi satu kod tidak boleh dibuang.</p>

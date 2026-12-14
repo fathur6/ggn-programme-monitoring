@@ -166,6 +166,14 @@
             })
             .sendReviewEmailsAllApi(this.sessionToken);
         },
+        facultyOptionLabel: function (option) {
+          if (!option) return '';
+          var full = String(option.full || '').trim();
+          var code = String(option.code || '').trim().toUpperCase();
+          if (!code) return full;
+          var suffix = '(' + code + ')';
+          return full.toUpperCase().slice(-suffix.length) === suffix ? full : full + ' ' + suffix;
+        },
         onShareFacultyChange: function () {
           var code = String(this.shareForm.faculty || '').trim().toUpperCase();
           var match = (this.facultyOptions || []).filter(function (option) {
