@@ -299,15 +299,51 @@
             </div>
             <div>
               <h4 class="modal-section">Tambah fakulti berkongsi</h4>
-              <div class="form-field"><label for="sp-mqa">MQA reference code sedia ada</label>
-                <input id="sp-mqa" v-model.trim="shareForm.mqaCode" placeholder="MQA/FA5572"></div>
+              <div class="form-field">
+                <label for="sp-mqa">MQA reference code sedia ada</label>
+                <input id="sp-mqa" v-model.trim="shareForm.mqaCode" list="sp-mqa-options"
+                  autocomplete="off" placeholder="Taip kod atau nama program…">
+                <datalist id="sp-mqa-options">
+                  <option v-for="row in shareMqaSuggestions" :key="row.code" :value="row.code">
+                    {{ row.name }} · {{ row.faculties.join(', ') }}
+                  </option>
+                </datalist>
+                <p class="form-help" v-if="shareProgrammeMatch">
+                  {{ shareProgrammeMatch.name }} · ditawarkan oleh {{ shareProgrammeMatch.faculties.join(', ') }}
+                </p>
+                <p class="form-help" v-else-if="shareForm.mqaCode">
+                  Kod ini belum ada dalam senarai program. Gunakan “Program baharu” untuk mendaftarkannya.
+                </p>
+                <div v-if="shareForm.mqaCode && !shareProgrammeMatch && shareMqaSuggestions.length" class="table-wrap" style="margin-top:8px">
+                  <table class="detail-table">
+                    <thead><tr><th scope="col">Cadangan</th><th scope="col">Program</th><th scope="col">Fakulti</th></tr></thead>
+                    <tbody>
+                      <tr v-for="row in shareMqaSuggestions" :key="row.code">
+                        <td><button type="button" class="btn btn-outline btn-sm" @click="pickShareProgramme(row)">{{ row.code }}</button></td>
+                        <td>{{ row.name }}</td>
+                        <td>{{ row.faculties.join(', ') }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
               <div class="form-field"><label for="sp-register-code">Kod Daftar (register) fakulti baharu</label>
                 <input id="sp-register-code" v-model.trim="shareForm.registerCode" placeholder="GB5006">
                 <p class="form-help">Medan super admin PPS. Satu Kod Daftar untuk setiap fakulti yang menawarkan kod MQA ini.</p></div>
-              <div class="form-field"><label for="sp-faculty-full">Fakulti / institut baharu</label>
-                <input id="sp-faculty-full" v-model.trim="shareForm.facultyFull" placeholder="FACULTY OF ..."></div>
-              <div class="form-field"><label for="sp-faculty">Kod fakulti</label>
-                <input id="sp-faculty" v-model.trim="shareForm.faculty" placeholder="FPI"></div>
+              <div class="form-field">
+                <label for="sp-faculty">Fakulti / institut baharu</label>
+                <select id="sp-faculty" v-model="shareForm.faculty" @change="onShareFacultyChange">
+                  <option value="" disabled>Pilih fakulti / institut…</option>
+                  <option v-for="option in facultyOptions" :key="option.code" :value="option.code">
+                    {{ option.full }} ({{ option.code }})
+                  </option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="sp-faculty-full">Kod fakulti</label>
+                <input id="sp-faculty-full" :value="shareForm.faculty" readonly disabled>
+                <p class="form-help">Diisi automatik daripada pilihan fakulti di atas.</p>
+              </div>
               <p class="form-help">
                 Metadata program disalin daripada baris pemilik. Status semakan kekal milik fakulti pemilik;
                 fakulti berkongsi hanya mengemas kini salinannya sendiri.
@@ -315,7 +351,12 @@
               <button type="button" class="btn btn-primary" @click="shareProgramme" :disabled="busy">Tambah fakulti</button>
               <div class="form-field" style="margin-top:18px">
                 <label for="rm-faculty">Buang baris fakulti (pembetulan)</label>
-                <input id="rm-faculty" v-model.trim="removeFaculty" placeholder="FPI">
+                <select id="rm-faculty" v-model="removeFaculty">
+                  <option value="" disabled>Pilih fakulti / institut…</option>
+                  <option v-for="option in facultyOptions" :key="option.code" :value="option.code">
+                    {{ option.full }} ({{ option.code }})
+                  </option>
+                </select>
                 <p class="form-help">Menggunakan MQA code di atas. Baris terakhir bagi satu kod tidak boleh dibuang.</p>
               </div>
               <button type="button" class="btn btn-outline" @click="removeProgrammeFaculty" :disabled="busy">Buang baris fakulti</button>

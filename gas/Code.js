@@ -2097,6 +2097,33 @@ function reviewFacultyProgress_(index, updatedCodes) {
   });
 }
 
+/**
+ * One entry per MQA code for the admin search box: code, programme name and the
+ * faculties that offer it, so a suggestion reads "MQA/FA5588 — Master of ...".
+ */
+function programmeOptions_() {
+  var byCode = {};
+  getProgrammes_().forEach(function (programme) {
+    var code = String(programme.mqaCode || '').trim();
+    if (!code) return;
+    var entry = byCode[code];
+    if (!entry) {
+      entry = byCode[code] = {
+        code: code,
+        name: String(programme.name || programme.nameMy || ''),
+        faculties: []
+      };
+    }
+    var faculty = String(programme.faculty || '').trim().toUpperCase();
+    if (faculty && entry.faculties.indexOf(faculty) === -1) entry.faculties.push(faculty);
+  });
+  return Object.keys(byCode).sort().map(function (code) {
+    var entry = byCode[code];
+    entry.faculties.sort();
+    return entry;
+  });
+}
+
 /** Compact review summary for the landing dashboard (managers only). */
 function reviewSummaryPayload_() {
   var programmes = getProgrammes_();
@@ -2977,6 +3004,8 @@ function renderReviewAdminPage_(session) {
     admins: reviewRolesPayload_(),
     canApproveChanges: canApproveChanges_(session.user),
     changeRequests: canApproveChanges_(session.user) ? changeRequestPanel_(session) : null,
+    facultyOptions: facultyOptions_(),
+    programmeOptions: programmeOptions_(),
     appJs: 'AdminJs'
   });
 }

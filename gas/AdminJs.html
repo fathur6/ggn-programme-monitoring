@@ -38,10 +38,30 @@
         removeFaculty: '',
         shareReqList: [],
         auditLog: [],
+        facultyOptions: ADMIN_BOOT.facultyOptions || [],
+        programmeOptions: ADMIN_BOOT.programmeOptions || [],
         shareDecision: { open: false, row: null, approve: true, registerCode: '', note: '', busy: false, error: null },
         exportModal: { open: false, period: null, busy: false, error: null, result: null }
       },
       computed: {
+        shareProgrammeMatch: function () {
+          var code = String(this.shareForm.mqaCode || '').trim().toUpperCase();
+          if (!code) return null;
+          var list = this.programmeOptions || [];
+          for (var i = 0; i < list.length; i++) {
+            if (String(list[i].code || '').toUpperCase() === code) return list[i];
+          }
+          return null;
+        },
+        shareMqaSuggestions: function () {
+          var query = String(this.shareForm.mqaCode || '').trim().toUpperCase();
+          var list = this.programmeOptions || [];
+          if (!query) return list.slice(0, 12);
+          return list.filter(function (row) {
+            return String(row.code || '').toUpperCase().indexOf(query) > -1 ||
+              String(row.name || '').toUpperCase().indexOf(query) > -1;
+          }).slice(0, 12);
+        },
         canAddProgramme: function () {
           var roles = (this.review && this.review.roles) || [];
           return roles.some(function (role) {
@@ -145,6 +165,17 @@
               self.error = err && err.message ? err.message : 'E-mel tidak dapat dihantar.';
             })
             .sendReviewEmailsAllApi(this.sessionToken);
+        },
+        onShareFacultyChange: function () {
+          var code = String(this.shareForm.faculty || '').trim().toUpperCase();
+          var match = (this.facultyOptions || []).filter(function (option) {
+            return String(option.code || '').toUpperCase() === code;
+          })[0];
+          this.shareForm.facultyFull = match ? match.full : this.shareForm.facultyFull;
+        },
+        pickShareProgramme: function (row) {
+          if (!row) return;
+          this.shareForm.mqaCode = row.code;
         },
         createProgramme: function () {
           var self = this;
