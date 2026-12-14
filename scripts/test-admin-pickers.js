@@ -105,6 +105,8 @@ const vm = require('vm');
     'the faculty code is read-only and derived');
   assert.ok(/list="sp-mqa-options"/.test(page), 'the MQA field offers suggestions');
   assert.ok(/pickShareProgramme\(row\)/.test(page), 'a suggestion can be picked');
+  assert.ok(/!shareMqaSuggestions\.length/.test(page),
+    'the "no match" hint only shows when nothing matches');
   assert.ok(/<select id="rm-faculty"/.test(page), 'the repair row also picks from the list');
 }
 

@@ -311,8 +311,8 @@
                 <p class="form-help" v-if="shareProgrammeMatch">
                   {{ shareProgrammeMatch.name }} · ditawarkan oleh {{ shareProgrammeMatch.faculties.join(', ') }}
                 </p>
-                <p class="form-help" v-else-if="shareForm.mqaCode">
-                  Kod ini belum ada dalam senarai program. Gunakan “Program baharu” untuk mendaftarkannya.
+                <p class="form-help" v-else-if="shareForm.mqaCode && !shareMqaSuggestions.length">
+                  Tiada program sepadan. Semak ejaan, atau gunakan “Program baharu” untuk mendaftarkannya.
                 </p>
                 <div v-if="shareForm.mqaCode && !shareProgrammeMatch && shareMqaSuggestions.length" class="table-wrap" style="margin-top:8px">
                   <table class="detail-table">
