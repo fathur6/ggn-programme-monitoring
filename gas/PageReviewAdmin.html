@@ -419,9 +419,9 @@
             <h3>{{ t('maintenance') }}</h3>
           </div>
           <p class="text-sm text-muted" style="margin:0 0 14px">
-            Salinan Excel dijana daripada Google Sheet (sumber utama). Peringatan automatik dihantar
-            sekali sehari dalam 5 hari terakhir sebelum sesi ditutup, kepada penyelaras, PIC dan TDA
-            setiap fakulti yang belum lengkap.
+            Salinan Excel dijana daripada Google Sheet (sumber utama). E-mel <strong>tidak dihantar
+            secara automatik</strong>; PPS menghantarnya melalui butang di bawah kepada penyelaras, PIC
+            dan TDA setiap fakulti yang belum lengkap, menggunakan teks templat di atas.
           </p>
           <div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap">
             <button type="button" class="btn btn-outline" @click="syncBackup" :disabled="busy">{{ t('sync_backup') }}</button>

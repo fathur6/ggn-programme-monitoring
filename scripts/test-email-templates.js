@@ -98,7 +98,8 @@ function makeApp(options) {
   assert.ok(/Email notification templates/.test(page), 'the editor section exists');
   assert.ok(/saveEmailTemplateApi/.test(js), 'the client saves the template');
   assert.ok(/resetEmailTemplateApi/.test(js), 'the client can reset the template');
-  assert.ok(/tidak dihantar secara automatik/i.test(page), 'the page states the automatic send is off');
+  assert.ok(/tidak dihantar\s+secara automatik/i.test(page), 'the page states the automatic send is off');
+  assert.ok(!/Peringatan automatik dihantar/.test(page), 'the old automatic-reminder description is gone');
 }
 
 console.log('email template contract: OK');
